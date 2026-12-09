@@ -22,6 +22,21 @@ cp .env.example .env        # e compilalo
 All'avvio vengono creati il DB, l'amministratore `ADMIN_EMAIL` e le impostazioni
 predefinite. Variabili d'ambiente: vedi [backend/.env.example](backend/.env.example).
 
+**Database e migrazioni.** Lo schema è gestito con [Alembic](https://alembic.sqlalchemy.org)
+(`backend/alembic/versions/`). All'avvio il backend applica da solo le migrazioni
+mancanti; un DB creato prima di Alembic viene riconosciuto e "timbrato" con la
+revisione iniziale. Per cambiare lo schema: modificare `app/models.py`, poi
+
+```bash
+.venv/bin/alembic revision --autogenerate -m "descrizione"   # crea la migrazione: rileggila!
+.venv/bin/alembic upgrade head                               # la applica (lo fa anche l'avvio)
+.venv/bin/alembic check                                      # modelli e DB coincidono?
+```
+
+Su SQLite le modifiche alle tabelle esistenti si fanno in modalità "batch" (la
+tabella viene ricreata): Alembic la usa da solo. Le migrazioni di dati vanno
+scritte a mano nella revisione (`op.execute(...)`).
+
 **Login.** Le credenziali OAuth si creano su Google Cloud Console e su Microsoft
 Entra (App registrations, account "any organization + personal"). Gli URI di
 redirect sono `$BACKEND_URL/api/auth/callback/google` e
