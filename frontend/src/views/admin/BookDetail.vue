@@ -313,7 +313,7 @@ onBeforeUnmount(() => clearInterval(timer))
             </div>
           </div>
           <div v-if="book.order_id" class="alert alert-primary small py-2 mb-2">
-            <i class="bi bi-cart-check me-1"></i>Nell'<RouterLink :to="`/admin/ordini/${book.order_id}`">ordine n. {{ book.order_id }}</RouterLink>
+            <i class="bi bi-cart-check me-1"></i>Nell'<RouterLink :to="{ name: 'order', params: { id: book.order_id } }">ordine n. {{ book.order_id }}</RouterLink>
             dell'area riservata: nascosto su Vinted finché l'ordine è aperto. Si rimette in vendita togliendolo dall'ordine.
           </div>
           <div v-if="book.forced" class="small text-secondary mb-2">

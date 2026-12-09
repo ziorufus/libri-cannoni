@@ -14,9 +14,19 @@ const routes = [
   // Parte semi-pubblica: utenti abilitati
   {
     path: '/area',
-    name: 'area',
-    component: () => import('./views/AreaView.vue'),
+    component: () => import('./views/area/AreaLayout.vue'),
     meta: { requires: 'user' },
+    children: [
+      { path: '', name: 'area', component: () => import('./views/area/CatalogView.vue') },
+      {
+        path: 'libri/:id(\\d+)',
+        name: 'area-book',
+        component: () => import('./views/area/BookView.vue'),
+        props: (r) => ({ id: Number(r.params.id) }),
+      },
+      { path: 'carrello', name: 'area-cart', component: () => import('./views/area/CartView.vue') },
+      { path: 'ordini', name: 'area-orders', component: () => import('./views/area/OrdersView.vue') },
+    ],
   },
 
   // Amministrazione
@@ -32,6 +42,13 @@ const routes = [
         path: 'libri/:id(\\d+)',
         name: 'book',
         component: () => import('./views/admin/BookDetail.vue'),
+        props: (r) => ({ id: Number(r.params.id) }),
+      },
+      { path: 'ordini', name: 'orders', component: () => import('./views/admin/OrdersList.vue') },
+      {
+        path: 'ordini/:id(\\d+)',
+        name: 'order',
+        component: () => import('./views/admin/OrderDetail.vue'),
         props: (r) => ({ id: Number(r.params.id) }),
       },
       { path: 'versamenti', name: 'donations', component: () => import('./views/admin/DonationsView.vue') },

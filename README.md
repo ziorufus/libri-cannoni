@@ -133,6 +133,45 @@ La homepage pubblica mostra, senza login, i libri venduti o pagati in attesa di 
 (`GET /api/public/donations`). **La ricevuta è pubblica**: va caricata già oscurata
 (IBAN, nomi, indirizzi).
 
+### Area riservata e ordini
+
+Gli utenti abilitati in **Admin → Accessi** (ruolo "utente"; anche gli admin) vedono in
+`/area` il catalogo dei libri pubblicati (fase 6), con ricerca per titolo o autore. I prezzi
+sono **la metà di quelli di Vinted, arrotondata all'euro successivo**. Il carrello è salvato
+sul server (tabella `cart_items`) e non prenota nulla; al massimo 10 articoli per ordine.
+Regolamento (Markdown), libri per pagina e articoli massimi sono in **Impostazioni → Area
+riservata**.
+
+Alla **conferma dell'ordine** il backend rilegge gli annunci dal guardaroba di Vinted (i libri
+venduti o riservati nel frattempo vengono tolti, e l'utente lo vede), li nasconde su Vinted uno
+alla volta (1 s di pausa) e porta i libri alla fase 7 (Nascosto). Se Vinted non risponde gli
+annunci già nascosti vengono rimostrati, l'ordine non si crea e il carrello resta com'era.
+Creato l'ordine, parte un'e-mail a tutti gli amministratori (vedi sotto). L'utente non può
+annullare l'ordine; ne segue lo stato in **I miei ordini**.
+
+Nella pagina **Admin → Ordini**:
+
+| Azione | Cosa fa |
+|---|---|
+| Correggi prezzo | il prezzo dell'articolo, che diventerà l'incasso del libro |
+| Togli | l'annuncio torna visibile su Vinted e il libro alla fase 6; l'articolo resta nell'ordine come "rimosso". Tolto l'ultimo, l'ordine è annullato |
+| Annulla l'ordine | come "Togli" per tutti gli articoli |
+| Segna come pagato | elimina gli annunci da Vinted e porta i libri alla fase 10 (Pagato) con il prezzo dell'ordine; poi entrano nei versamenti |
+
+Finché un libro è in un ordine aperto non si può rimettere in vendita né eliminare dalla sua
+scheda (badge "Ordine n. N"). Conferme e azioni sugli ordini girano una alla volta (lock su
+file `.orders.lock` accanto al DB), anche con più worker.
+
+**E-mail.** Le notifiche partono via SMTP (variabili `SMTP_*` e `MAIL_FROM` in
+[backend/.env.example](backend/.env.example)) verso tutte le voci admin della whitelist di tipo
+e-mail e gli utenti già entrati che risultano admin, con `Reply-To` dell'utente che ha
+ordinato. Con **Gmail**: attivare la verifica in due passaggi sull'account, creare una
+"password per le app" (myaccount.google.com → Sicurezza → Password per le app) e usare
+`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER` = l'account, `SMTP_PASSWORD` = la
+password per le app. `MAIL_FROM` deve essere l'account stesso o un alias aggiunto in Gmail →
+Impostazioni → Account → "Invia messaggio come" (altrimenti Gmail lo sostituisce). Se l'invio
+non riesce l'ordine resta valido: l'errore si vede nella pagina dell'ordine, con "Reinvia".
+
 ### Job periodici
 
 Il leader esegue anche dei job periodici ([backend/app/jobs.py](backend/app/jobs.py)), in un

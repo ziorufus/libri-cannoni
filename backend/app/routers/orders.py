@@ -39,6 +39,12 @@ def list_orders(status: str | None = None, db: Session = Depends(get_db), _: Cur
     return {"orders": [order_out(o, admin=True) for o in db.scalars(q)], "counts": counts}
 
 
+@router.get("/count")
+def count_open(db: Session = Depends(get_db), _: CurrentUser = Depends(require_admin)):
+    """Ordini aperti (contatore nel menu dell'amministrazione)."""
+    return {"open": db.scalar(select(func.count()).select_from(Order).where(Order.status == "open"))}
+
+
 @router.get("/{order_id}")
 def get_order(order_id: int, db: Session = Depends(get_db), _: CurrentUser = Depends(require_admin)):
     return order_out(_load(db, order_id), admin=True)

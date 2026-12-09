@@ -1,8 +1,24 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../../api'
 import { loadMeta } from '../../meta'
 
-onMounted(() => loadMeta().catch(() => {}))
+// Ordini aperti dell'area riservata (contatore nel menu), riletto a ogni cambio di pagina
+const openOrders = ref(0)
+const route = useRoute()
+async function loadOrders() {
+  try {
+    openOrders.value = (await api('/api/admin/orders/count')).open
+  } catch {
+    /* contatore facoltativo */
+  }
+}
+watch(() => route.fullPath, loadOrders)
+onMounted(() => {
+  loadMeta().catch(() => {})
+  loadOrders()
+})
 </script>
 
 <template>
@@ -11,6 +27,12 @@ onMounted(() => loadMeta().catch(() => {}))
       <li class="nav-item">
         <RouterLink class="nav-link text-nowrap" :to="{ name: 'books' }" active-class="active">
           <i class="bi bi-book me-1"></i>Libri
+        </RouterLink>
+      </li>
+      <li class="nav-item">
+        <RouterLink class="nav-link text-nowrap" :to="{ name: 'orders' }" active-class="active">
+          <i class="bi bi-cart-check me-1"></i>Ordini
+          <span v-if="openOrders" class="badge rounded-pill text-bg-warning ms-1">{{ openOrders }}</span>
         </RouterLink>
       </li>
       <li class="nav-item">
