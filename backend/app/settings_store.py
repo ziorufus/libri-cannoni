@@ -72,6 +72,25 @@ il libro cercato; elenco vuoto se nessuno lo riguarda
 - "motivo": breve spiegazione in italiano"""
 
 
+DEFAULT_AREA_RULES = """\
+**Come funziona**
+
+1. Sfoglia i libri disponibili e aggiungi al **carrello** quelli che ti interessano \
+(al massimo {max_articoli} per ordine). Il carrello resta salvato: puoi riprenderlo \
+anche da un altro dispositivo.
+2. I prezzi sono riservati agli utenti di quest'area: sono **la metà** di quelli \
+pubblicati su Vinted, arrotondati all'euro.
+3. Quando sei pronto, **conferma l'ordine**. Prima di confermare ricontrolliamo che i \
+libri siano ancora disponibili: quelli venduti nel frattempo vengono tolti e te lo \
+segnaliamo.
+4. **L'ordine confermato non si può annullare.** I libri vengono tolti dalla vendita \
+e riservati per te.
+5. Uno di noi ti **contatterà via e-mail** per accordarvi su pagamento e consegna. \
+L'intero ricavato va a [Emergency](https://www.emergency.it).
+
+Puoi fare tutti gli ordini che vuoi e seguirne lo stato nella pagina *I miei ordini*."""
+
+
 @dataclass(frozen=True)
 class SettingDef:
     key: str
@@ -482,6 +501,35 @@ DEFINITIONS += [
         min=0,
         max=100,
         group="Job periodici",
+    ),
+    SettingDef(
+        "area_rules",
+        "Regolamento",
+        "text",
+        DEFAULT_AREA_RULES,
+        "Testo in Markdown mostrato in cima all'area riservata. Segnaposto disponibile: "
+        "{max_articoli} (numero massimo di articoli per ordine).",
+        group="Area riservata",
+    ),
+    SettingDef(
+        "area_page_size",
+        "Libri per pagina",
+        "int",
+        24,
+        "Quanti libri mostra il catalogo dell'area riservata in ogni pagina.",
+        min=6,
+        max=120,
+        group="Area riservata",
+    ),
+    SettingDef(
+        "area_max_items",
+        "Articoli massimi per ordine",
+        "int",
+        10,
+        "Vale anche per il carrello. Gli ordini già confermati non cambiano.",
+        min=1,
+        max=50,
+        group="Area riservata",
     ),
 ]
 

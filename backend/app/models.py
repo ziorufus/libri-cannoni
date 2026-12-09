@@ -173,3 +173,70 @@ class DonationBook(Base):
 
     donation: Mapped[Donation] = relationship(back_populates="links")
     book: Mapped["Book"] = relationship()
+
+
+# --- Area riservata: carrello e ordini fuori da Vinted ------------------------------
+
+class CartItem(Base):
+    """Libro nel carrello di un utente (salvato sul server: si riprende da altri dispositivi).
+    Non prenota nulla: la disponibilità si ricontrolla alla conferma dell'ordine."""
+
+    __tablename__ = "cart_items"
+    __table_args__ = (UniqueConstraint("user_id", "book_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    added_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    book: Mapped[Book] = relationship()
+
+
+# Stati di un ordine: aperto (in attesa che un admin contatti l'utente), pagato, annullato
+ORDER_STATUSES = ("open", "paid", "cancelled")
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    paid_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    paid_by: Mapped[str] = mapped_column(String(320), default="")
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    cancelled_by: Mapped[str] = mapped_column(String(320), default="")
+    # Notifica e-mail agli amministratori: quando è partita, o l'ultimo errore
+    notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notify_error: Mapped[str] = mapped_column(Text, default="")
+
+    user: Mapped[User] = relationship()
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", order_by="OrderItem.id", cascade="all, delete-orphan"
+    )
+
+    @property
+    def active_items(self) -> list["OrderItem"]:
+        return [i for i in self.items if i.status == "active"]
+
+
+class OrderItem(Base):
+    """Libro di un ordine. Rimuoverlo non cancella la riga (status "removed"): l'utente
+    vede tutta la storia del suo ordine."""
+
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    # NULL se il libro è stato eliminato (resta il titolo copiato al momento dell'ordine)
+    book_id: Mapped[int | None] = mapped_column(ForeignKey("books.id", ondelete="SET NULL"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    # Prezzo dell'area riservata al momento dell'ordine; correggibile dagli admin finché è aperto
+    price: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(10), default="active")  # "active" | "removed"
+    removed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    removed_by: Mapped[str] = mapped_column(String(320), default="")
+
+    order: Mapped[Order] = relationship(back_populates="items")
+    book: Mapped[Book | None] = relationship()

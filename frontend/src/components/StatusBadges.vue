@@ -14,5 +14,8 @@ defineProps({ book: { type: Object, required: true } })
       <i class="bi me-1" :class="STATUS_STYLE[book.status]?.icon"></i>{{ statusLabel(book.status) }}
       <template v-if="book.attempts && book.status !== 'idle'"> · {{ book.attempts }}✗</template>
     </span>
+    <span v-if="book.order_id" class="badge rounded-pill text-bg-primary" title="In un ordine aperto dell'area riservata">
+      <i class="bi bi-cart-check me-1"></i>Ordine n. {{ book.order_id }}
+    </span>
   </span>
 </template>

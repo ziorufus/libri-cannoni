@@ -312,6 +312,10 @@ onBeforeUnmount(() => clearInterval(timer))
               <i class="bi me-1" :class="b.kind === 'pause' ? 'bi-pause-circle' : 'bi-lock'"></i>{{ b.message }}
             </div>
           </div>
+          <div v-if="book.order_id" class="alert alert-primary small py-2 mb-2">
+            <i class="bi bi-cart-check me-1"></i>Nell'<RouterLink :to="`/admin/ordini/${book.order_id}`">ordine n. {{ book.order_id }}</RouterLink>
+            dell'area riservata: nascosto su Vinted finché l'ordine è aperto. Si rimette in vendita togliendolo dall'ordine.
+          </div>
           <div v-if="book.forced" class="small text-secondary mb-2">
             <i class="bi bi-fast-forward me-1"></i>Esecuzione forzata: questa fase parte anche se è in pausa.
           </div>
@@ -347,7 +351,7 @@ onBeforeUnmount(() => clearInterval(timer))
               </select>
               <button class="btn btn-outline-secondary" :disabled="busy" @click="movePhase">Sposta a fase</button>
             </div>
-            <button class="btn btn-sm btn-outline-danger ms-auto" :disabled="busy" @click="confirmDelete = true">
+            <button v-if="!book.order_id" class="btn btn-sm btn-outline-danger ms-auto" :disabled="busy" @click="confirmDelete = true">
               <i class="bi bi-trash me-1"></i>Elimina
             </button>
           </div>
@@ -532,7 +536,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <i class="bi bi-box-arrow-up-right me-1"></i>vedi l'annuncio
                   </a>
                   <button
-                    v-if="!book.sold_manual && book.phase <= SOLD"
+                    v-if="!book.sold_manual && book.phase <= SOLD && !book.order_id"
                     class="btn btn-sm btn-link py-0"
                     :disabled="busy"
                     title="Legge stato e prezzo dall'annuncio su Vinted"
@@ -591,7 +595,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     <button class="btn btn-primary" :disabled="busy || !soldPriceDirty" @click="saveSoldPrice">Salva</button>
                   </div>
                 </div>
-                <div v-if="book.status !== 'running'" class="d-flex flex-wrap gap-2 mt-2">
+                <div v-if="book.status !== 'running' && !book.order_id" class="d-flex flex-wrap gap-2 mt-2">
                   <button v-if="book.phase === 6" class="btn btn-sm btn-outline-secondary" :disabled="busy" @click="setHidden(true)">
                     <i class="bi bi-eye-slash me-1"></i>Nascondi
                   </button>

@@ -15,6 +15,7 @@ from ..claude_json import book_condition, book_isbn, book_name
 from ..db import get_db, utcnow
 from ..jobs import INBOX_BOOTSTRAP, load_data
 from ..models import BOOK_CONDITIONS, Book, Donation, DonationBook, JobState, PhaseRun, Photo
+from ..orders import active_order_id, active_orders_by_book
 from ..listing_sync import (
     OrderSale,
     _eur as eur,
@@ -80,7 +81,7 @@ def _photo_out(p: Photo) -> dict:
     }
 
 
-def _book_summary(b: Book) -> dict:
+def _book_summary(b: Book, order_id: int | None = None) -> dict:
     phase = PHASES.get(b.phase)
     return {
         "id": b.id,
@@ -104,6 +105,8 @@ def _book_summary(b: Book) -> dict:
         "photo_count": len(b.photos),
         "cover_url": signed_photo_url(b.photos[0].id, "thumb") if b.photos else None,
         "has_claude_output": bool(b.claude_output),
+        # Ordine aperto dell'area riservata in cui si trova il libro
+        "order_id": order_id,
     }
 
 
@@ -143,7 +146,7 @@ def _book_detail(b: Book, db: Session) -> dict:
     settings = load_settings(db)
     blocks, can_force = _blocks(b, settings)
     return {
-        **_book_summary(b),
+        **_book_summary(b, active_order_id(db, b.id)),
         "blocks": blocks,
         "can_force": can_force,
         "suggested_price": suggested_price(b, settings),
@@ -218,7 +221,8 @@ def list_books(
         q = q.where(Book.status == status)
     books = db.scalars(q).all()
     counts = dict(db.execute(select(Book.status, func.count()).group_by(Book.status)).all())
-    return {"books": [_book_summary(b) for b in books], "counts": counts}
+    orders = active_orders_by_book(db)
+    return {"books": [_book_summary(b, orders.get(b.id)) for b in books], "counts": counts}
 
 
 @router.post("/books", status_code=201)
@@ -394,6 +398,7 @@ def delete_book(book_id: int, db: Session = Depends(get_db), _: CurrentUser = De
     book = _load(db, book_id)
     if db.scalar(select(DonationBook.donation_id).where(DonationBook.book_id == book_id)):
         raise HTTPException(400, "Il libro fa parte di un versamento: elimina prima il versamento")
+    _check_not_ordered(db, book)
     db.delete(book)
     db.commit()
     delete_book_files(book_id)
@@ -492,8 +497,18 @@ def delete_vinted_draft(book_id: int, db: Session = Depends(get_db), cu: Current
 
 # --- annuncio pubblicato: azioni su Vinted e aggiornamento dal guardaroba ----------
 
+def _check_not_ordered(db: Session, book: Book) -> None:
+    """I libri in un ordine aperto dell'area riservata restano nascosti su Vinted:
+    si rimettono in vendita (o si modificano su Vinted) solo togliendoli dall'ordine."""
+    if (order_id := active_order_id(db, book.id)) is not None:
+        raise HTTPException(
+            400, f"Il libro è nell'ordine n. {order_id} dell'area riservata: prima va tolto dall'ordine"
+        )
+
+
 def _listed_book(db: Session, book_id: int, allowed: set[int]) -> tuple[Book, int]:
     book = _load(db, book_id)
+    _check_not_ordered(db, book)
     if book.phase not in allowed:
         labels = ", ".join(PHASES[n].label for n in sorted(allowed))
         raise HTTPException(400, f"Azione possibile solo nelle fasi: {labels}")
