@@ -40,6 +40,17 @@ class Config(BaseSettings):
     microsoft_client_secret: str = ""
     microsoft_tenant: str = "common"
 
+    # E-mail (notifiche agli amministratori). SMTP_HOST vuoto = nessuna e-mail.
+    # Porta 587: STARTTLS; porta 465: SSL. Con Gmail: smtp.gmail.com, 587, e una
+    # "password per le app" dell'account SMTP_USER.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    # Mittente dei messaggi (con Gmail: l'account stesso o un alias "Invia messaggio come")
+    mail_from: str = ""
+    mail_from_name: str = "Mettete dei libri nei vostri cannoni"
+
     # Durata del token di sessione
     jwt_expire_hours: int = 24 * 7
 

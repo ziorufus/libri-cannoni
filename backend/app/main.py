@@ -1,15 +1,14 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .access import ensure_admin
 from .config import config
 from .db import SessionLocal, init_lock
 from .migrations import upgrade_db
-from .routers import access, admin_settings, auth, books, donations, jobs, vinted
-from .security import CurrentUser, require_user
+from .routers import access, admin_settings, area, auth, books, donations, jobs, orders, vinted
 from .settings_store import seed_defaults
 from .worker import worker
 
@@ -53,14 +52,11 @@ app.include_router(vinted.router)
 app.include_router(jobs.router)
 app.include_router(donations.router)
 app.include_router(donations.public_router)
+app.include_router(area.router)
+app.include_router(orders.router)
 
 
 @app.get("/api/health")
 def health():
     return {"ok": True}
 
-
-# Parte semi-pubblica (per ora vuota): utenti abilitati e amministratori
-@app.get("/api/area/ping")
-def area_ping(cu: CurrentUser = Depends(require_user)):
-    return {"ok": True, "role": cu.role}

@@ -358,6 +358,28 @@ def _claude(book: BookSnapshot, key_setting: str) -> str:
     return claude_value(book.claude_output, book.settings[key_setting])
 
 
+# Segnaposto del modello di descrizione -> impostazione con la chiave del JSON di Claude
+DESCRIPTION_KEYS = {
+    "titolo": "json_title_key",
+    "autore": "json_author_key",
+    "editore": "json_publisher_key",
+    "anno": "json_year_key",
+    "collana": "json_series_key",
+    "lingua": "json_language_key",
+    "categoria": "json_category_key",
+    "descrizione": "json_description_key",
+}
+
+
+def listing_description(claude_output: str | None, condition: str | None, settings: dict[str, Any]) -> str:
+    """Descrizione dell'annuncio (modello nelle Impostazioni + JSON di Claude): la usa
+    la bozza su Vinted e la mostra l'area riservata."""
+    values = {name: claude_value(claude_output, settings[key]) for name, key in DESCRIPTION_KEYS.items()}
+    # testo descrittivo dal JSON; in mancanza, le condizioni del libro (ottime/buone/discrete)
+    values["condizioni"] = claude_value(claude_output, settings["json_condition_text_key"]) or condition or ""
+    return render_description(settings["vinted_description_template"], values)
+
+
 async def create_vinted_draft(book: BookSnapshot) -> PhaseResult:
     if book.vinted_draft:
         # Mai due bozze per lo stesso libro (es. dopo "Sposta a fase")
@@ -392,23 +414,9 @@ async def create_vinted_draft(book: BookSnapshot) -> PhaseResult:
         return fail(f'Il JSON di Claude non contiene la lingua (chiave "{s["json_language_key"]}")')
     language = language[:1].upper() + language[1:]
 
-    keys = {
-        "titolo": "json_title_key",
-        "autore": "json_author_key",
-        "editore": "json_publisher_key",
-        "anno": "json_year_key",
-        "collana": "json_series_key",
-        "lingua": "json_language_key",
-        "categoria": "json_category_key",
-        "descrizione": "json_description_key",
-    }
-    values = {name: _claude(book, key) for name, key in keys.items()}
-    # testo descrittivo dal JSON; in mancanza, le condizioni del libro (ottime/buone/discrete)
-    values["condizioni"] = _claude(book, "json_condition_text_key") or book.condition or ""
-
     data = DraftData(
         title=title,
-        description=render_description(s["vinted_description_template"], values),
+        description=listing_description(book.claude_output, book.condition, s),
         isbn=book_isbn(book.claude_output, s["json_isbn_key"]) or NO_ISBN,
         category=category,
         condition=condition,

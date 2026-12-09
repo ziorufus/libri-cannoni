@@ -8,6 +8,7 @@ Come le altre funzioni Vinted, vanno chiamate in un thread.
 """
 
 import re
+import time
 from typing import TYPE_CHECKING, Any
 
 from .vinted_search import VintedOpError, new_client, wrap_error
@@ -65,18 +66,28 @@ def wardrobe_page(page: int) -> list[dict[str, Any]]:
 
 def find_listing(item_id: int) -> dict[str, Any] | None:
     """Cerca un annuncio nel guardaroba, pagina per pagina; None se non c'è."""
+    return find_listings({item_id}).get(item_id)
+
+
+def find_listings(item_ids: set[int], pause: float = 0) -> dict[int, dict[str, Any]]:
+    """Cerca più annunci nel guardaroba, pagina per pagina, fermandosi quando li ha
+    trovati tutti. Quelli assenti (eliminati) non compaiono nel risultato.
+    `pause`: secondi di attesa tra una pagina e l'altra."""
     client = new_client()
+    found: dict[int, dict[str, Any]] = {}
     for page in range(1, MAX_PAGES + 1):
+        if page > 1 and pause:
+            time.sleep(pause)
         try:
             items = client.my_ads(page=page, per_page=PER_PAGE)
         except Exception as exc:
             raise wrap_error("Lettura del guardaroba Vinted non riuscita", exc) from exc
         for it in items:
-            if it.get("id") == item_id:
-                return compact(it)
-        if len(items) < PER_PAGE:
-            return None
-    return None
+            if it.get("id") in item_ids:
+                found[it["id"]] = compact(it)
+        if len(found) == len(item_ids) or len(items) < PER_PAGE:
+            break
+    return found
 
 
 def set_hidden(item_id: int, hidden: bool) -> None:
@@ -162,4 +173,4 @@ def delete_listing(item_id: int) -> str:
     return f"Annuncio {item_id} eliminato da Vinted"
 
 
-__all__ = ["STATES", "VintedOpError", "compact", "delete_listing", "find_listing", "conversation_sales", "listing_state", "sales_since", "set_hidden", "wardrobe_page"]
+__all__ = ["STATES", "VintedOpError", "compact", "delete_listing", "find_listing", "find_listings", "conversation_sales", "listing_state", "sales_since", "set_hidden", "wardrobe_page"]
