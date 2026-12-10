@@ -2,6 +2,7 @@
 // Homepage pubblica: versamenti a Emergency e libri venduti in attesa di versamento.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { api } from '../api'
+import { auth } from '../auth'
 import BaseModal from '../components/BaseModal.vue'
 
 const data = ref(null)
@@ -51,6 +52,16 @@ onMounted(async () => {
           un'offerta per <a href="https://www.emergency.it" target="_blank" rel="noopener">Emergency</a>,
           l'associazione fondata da Gino Strada.
         </p>
+        <!-- Utenti abilitati: accesso diretto al catalogo dell'area riservata -->
+        <div v-if="auth.user" class="alert alert-primary d-flex flex-wrap align-items-center gap-3 mb-0">
+          <div class="me-auto">
+            <div class="fw-semibold">Ciao {{ auth.user.name || auth.user.email }}!</div>
+            <div class="small">Nell'area riservata puoi sfogliare i libri disponibili e ordinarli a prezzo ridotto.</div>
+          </div>
+          <RouterLink :to="{ name: 'area' }" class="btn btn-primary">
+            <i class="bi bi-book me-1"></i>Vai al catalogo
+          </RouterLink>
+        </div>
       </div>
     </section>
 
