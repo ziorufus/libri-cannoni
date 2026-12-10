@@ -133,7 +133,7 @@ async function placeOrder() {
           <strong>{{ eur(cart.total) }}</strong>.
         </p>
         <p class="mb-0">
-          <strong>L'ordine confermato non si può annullare.</strong> I libri verranno tolti dalla vendita e uno di noi ti
+          <strong>L'ordine confermato non si può annullare.</strong> I libri verranno tolti dalla disponibilità e un amministratore ti
           contatterà via e-mail per il pagamento e la consegna.
         </p>
       </template>
