@@ -63,9 +63,6 @@ watch(() => props.id, load, { immediate: true })
       <!-- Dati -->
       <div class="col-md-6">
         <h2 class="h4 font-serif">{{ book.title }}</h2>
-        <div v-if="book.condition" class="text-secondary mb-2">
-          Condizioni: <span class="text-capitalize">{{ book.condition }}</span>
-        </div>
         <div class="d-flex align-items-center gap-3 mb-4">
           <span class="fs-3 fw-semibold">{{ eur(book.price) }}</span>
           <CartButton v-model:in-cart="book.in_cart" :book-id="book.id" />

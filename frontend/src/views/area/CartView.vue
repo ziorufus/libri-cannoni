@@ -99,7 +99,6 @@ async function placeOrder() {
             </RouterLink>
             <span v-else class="fw-semibold text-secondary text-decoration-line-through text-break">{{ i.title }}</span>
             <div v-if="i.unavailable" class="small text-danger">Non più disponibile: {{ i.unavailable }}</div>
-            <div v-else-if="i.condition" class="small text-secondary text-capitalize">{{ i.condition }}</div>
           </div>
           <span class="fw-semibold text-nowrap" :class="{ 'text-secondary': i.unavailable }">{{ eur(i.price) }}</span>
           <button class="btn btn-sm btn-outline-danger" :disabled="busy || placing" title="Togli dal carrello" aria-label="Togli dal carrello" @click="remove(i.id)">

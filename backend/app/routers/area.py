@@ -32,7 +32,6 @@ def _card(b: Book, in_cart: bool = False) -> dict:
     return {
         "id": b.id,
         "title": book_title(b),
-        "condition": b.condition,
         "price": area_price(b.price),
         "cover_url": signed_photo_url(b.photos[0].id, "thumb") if b.photos else None,
         "in_cart": in_cart,
@@ -101,7 +100,7 @@ def get_book(book_id: int, db: Session = Depends(get_db), cu: CurrentUser = Depe
     book = _available_book(db, book_id)
     return {
         **_card(book, book_id in _cart_ids(db, cu)),
-        "description": listing_description(book.claude_output, book.condition, load_settings(db)),
+        "description": listing_description(book.claude_output, book.condition, load_settings(db), with_condition=False),
         "photos": [
             {"id": p.id, "thumb_url": signed_photo_url(p.id, "thumb"), "full_url": signed_photo_url(p.id, "full")}
             for p in book.photos

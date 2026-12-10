@@ -371,12 +371,17 @@ DESCRIPTION_KEYS = {
 }
 
 
-def listing_description(claude_output: str | None, condition: str | None, settings: dict[str, Any]) -> str:
+def listing_description(
+    claude_output: str | None, condition: str | None, settings: dict[str, Any], with_condition: bool = True
+) -> str:
     """Descrizione dell'annuncio (modello nelle Impostazioni + JSON di Claude): la usa
-    la bozza su Vinted e la mostra l'area riservata."""
+    la bozza su Vinted e la mostra l'area riservata, senza le condizioni
+    (with_condition=False: la riga del segnaposto {condizioni} sparisce)."""
     values = {name: claude_value(claude_output, settings[key]) for name, key in DESCRIPTION_KEYS.items()}
     # testo descrittivo dal JSON; in mancanza, le condizioni del libro (ottime/buone/discrete)
-    values["condizioni"] = claude_value(claude_output, settings["json_condition_text_key"]) or condition or ""
+    values["condizioni"] = (
+        (claude_value(claude_output, settings["json_condition_text_key"]) or condition or "") if with_condition else ""
+    )
     return render_description(settings["vinted_description_template"], values)
 
 

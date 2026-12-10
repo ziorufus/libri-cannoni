@@ -101,7 +101,7 @@ const pageList = computed(() => {
         <span v-if="loading" class="spinner-border spinner-border-sm ms-2" role="status"></span>
       </p>
 
-      <div v-if="data.books.length" class="row row-cols-2 row-cols-sm-3 row-cols-lg-4 g-3">
+      <div v-if="data.books.length" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 row-cols-xl-6 g-3">
         <div v-for="b in data.books" :key="b.id" class="col">
           <div class="card h-100 border-0 shadow-sm book-card">
             <RouterLink :to="{ name: 'area-book', params: { id: b.id } }" class="text-reset text-decoration-none">
@@ -111,7 +111,6 @@ const pageList = computed(() => {
               </div>
               <div class="card-body pb-2">
                 <div class="small fw-semibold title">{{ b.title }}</div>
-                <div v-if="b.condition" class="small text-secondary text-capitalize">{{ b.condition }}</div>
               </div>
             </RouterLink>
             <div class="card-footer bg-transparent border-0 pt-0 d-flex align-items-center gap-2">
