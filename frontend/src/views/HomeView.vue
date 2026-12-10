@@ -56,7 +56,7 @@ onMounted(async () => {
         <div v-if="auth.user" class="alert alert-primary d-flex flex-wrap align-items-center gap-3 mb-0">
           <div class="me-auto">
             <div class="fw-semibold">Ciao {{ auth.user.name || auth.user.email }}!</div>
-            <div class="small">Nell'area riservata puoi sfogliare i libri disponibili e ordinarli a prezzo ridotto.</div>
+            <div class="small">Nell'area riservata puoi sfogliare i libri disponibili e ordinarli.</div>
           </div>
           <RouterLink :to="{ name: 'area' }" class="btn btn-primary">
             <i class="bi bi-book me-1"></i>Vai al catalogo
