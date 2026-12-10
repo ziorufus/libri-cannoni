@@ -100,7 +100,7 @@ def get_book(book_id: int, db: Session = Depends(get_db), cu: CurrentUser = Depe
     book = _available_book(db, book_id)
     return {
         **_card(book, book_id in _cart_ids(db, cu)),
-        "description": listing_description(book.claude_output, book.condition, load_settings(db), with_condition=False),
+        "description": listing_description(book.claude_output, book.condition, load_settings(db)),
         "photos": [
             {"id": p.id, "thumb_url": signed_photo_url(p.id, "thumb"), "full_url": signed_photo_url(p.id, "full")}
             for p in book.photos
