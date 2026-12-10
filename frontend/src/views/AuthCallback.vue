@@ -18,6 +18,10 @@ onMounted(async () => {
   setToken(token)
   const user = await loadUser()
   if (!user) return router.replace({ name: 'login', query: { error: 'not_allowed' } })
+  // Destinazione riservata agli admin (es. /admin, il default della pagina di login)
+  // per un utente che non lo è: lo si porta nell'area riservata
+  const requires = router.resolve(next).matched.map((r) => r.meta.requires).find(Boolean)
+  if (requires === 'admin' && user.role !== 'admin') next = '/area'
   router.replace(next)
 })
 </script>
