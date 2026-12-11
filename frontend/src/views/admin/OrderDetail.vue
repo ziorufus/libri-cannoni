@@ -189,6 +189,7 @@ function resend() {
             <div class="small text-secondary">
               <template v-if="i.book_phase !== null">Fase {{ i.book_phase }} · {{ i.book_phase_label }}</template>
               <template v-if="i.list_price !== null"> · prezzo Vinted {{ eur(i.list_price) }}</template>
+              <template v-if="i.book_id"> · #{{ i.book_id }}</template>
               <template v-if="i.status === 'removed'"> · tolto il {{ fmtDate(i.removed_at) }} ({{ i.removed_by }})</template>
             </div>
           </div>
