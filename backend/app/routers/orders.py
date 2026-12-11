@@ -112,12 +112,20 @@ async def cancel_order(order_id: int, db: Session = Depends(get_db), cu: Current
     return await _run(db, order_id, action)
 
 
+class MarkPaid(BaseModel):
+    # Donazione effettivamente ricevuta: i prezzi degli articoli si ricalcolano in proporzione
+    total: float | None = Field(default=None, ge=0, le=1000000)
+
+
 @router.post("/{order_id}/mark-paid")
-async def mark_paid(order_id: int, db: Session = Depends(get_db), cu: CurrentUser = Depends(require_admin)):
-    """Ordine pagato: annunci eliminati da Vinted, libri nella fase Pagato con il prezzo dell'ordine."""
+async def mark_paid(
+    order_id: int, body: MarkPaid | None = None, db: Session = Depends(get_db), cu: CurrentUser = Depends(require_admin)
+):
+    """Ordine pagato: annunci eliminati da Vinted, libri nella fase Pagato con il prezzo dell'ordine
+    (o con la quota della donazione indicata, ripartita in proporzione ai prezzi)."""
 
     async def action(order: Order) -> None:
-        await pay_order(db, order, cu.email)
+        await pay_order(db, order, cu.email, body.total if body else None)
 
     return await _run(db, order_id, action)
 

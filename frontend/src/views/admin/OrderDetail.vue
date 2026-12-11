@@ -83,13 +83,43 @@ function askCancel() {
     action: () => run('Rimetto in vendita su Vinted…', `/api/admin/orders/${props.id}`, { method: 'DELETE' }, 'Ordine annullato.'),
   }
 }
+// Ripartisce il totale tra gli articoli in proporzione ai prezzi, al centesimo:
+// stessa regola di split_total in backend/app/orders.py
+function splitTotal(total, prices) {
+  const target = Math.round(total * 100)
+  let weights = prices.map((p) => Math.round(p * 100))
+  if (weights.every((w) => w === 0)) weights = weights.map(() => 1)
+  const w = weights.reduce((a, b) => a + b, 0)
+  const cents = weights.map((x) => Math.floor((target * x) / w))
+  const rest = target - cents.reduce((a, b) => a + b, 0)
+  weights
+    .map((x, i) => [(target * x) % w, i])
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .slice(0, rest)
+    .forEach(([, i]) => (cents[i] += 1))
+  return cents.map((c) => c / 100)
+}
+
+const payTotal = ref('') // donazione totale in modifica nella finestra "Segna come pagato"
+const payValue = computed(() => parsePrice(payTotal.value))
+const payPrices = computed(() =>
+  Number.isNaN(payValue.value) ? null : splitTotal(payValue.value, active.value.map((i) => i.price)),
+)
+
 function askPaid() {
+  payTotal.value = priceText(order.value.total)
   confirm.value = {
     title: 'Segna come pagato',
-    text: `Gli annunci dei ${active.value.length} libri vengono eliminati da Vinted e i libri passano alla fase Pagato, con incasso totale ${eur(order.value.total)}. Poi si potranno includere in un versamento.`,
+    pay: true,
     label: 'Segna come pagato',
     cls: 'btn-success',
-    action: () => run('Elimino gli annunci da Vinted…', `/api/admin/orders/${props.id}/mark-paid`, { method: 'POST' }, 'Ordine segnato come pagato.'),
+    action: () =>
+      run(
+        'Elimino gli annunci da Vinted…',
+        `/api/admin/orders/${props.id}/mark-paid`,
+        { method: 'POST', body: { total: payValue.value } },
+        'Ordine segnato come pagato.',
+      ),
   }
 }
 function resend() {
@@ -203,13 +233,45 @@ function resend() {
     </template>
 
     <BaseModal v-if="confirm" :title="confirm.title" @close="!busy && (confirm = null)">
-      <p class="mb-0">{{ confirm.text }}</p>
+      <template v-if="confirm.pay">
+        <p>
+          Gli annunci dei {{ active.length }} libri vengono eliminati da Vinted e i libri passano alla fase Pagato.
+          Poi si potranno includere in un versamento.
+        </p>
+        <label for="pay-total" class="form-label">Donazione totale ricevuta</label>
+        <div class="input-group mb-1" style="max-width: 12rem">
+          <input
+            id="pay-total"
+            v-model="payTotal"
+            class="form-control text-end"
+            :class="{ 'is-invalid': !payPrices }"
+            inputmode="decimal"
+            :disabled="!!busy"
+            @keyup.enter="payPrices && !busy && confirm.action()"
+          />
+          <span class="input-group-text">€</span>
+        </div>
+        <div class="form-text mb-3">
+          <template v-if="!payPrices"><span class="text-danger">Importo non valido: scrivi un importo come 30 o 27,50</span></template>
+          <template v-else>Totale dell'ordine {{ eur(order.total) }}: gli importi dei libri si ricalcolano in proporzione.</template>
+        </div>
+        <ul v-if="payPrices" class="list-unstyled small mb-0">
+          <li v-for="(i, n) in active" :key="i.id" class="d-flex gap-2">
+            <span class="text-truncate me-auto">{{ i.title }}</span>
+            <span v-if="payPrices[n] !== i.price" class="text-secondary text-decoration-line-through text-nowrap">{{ eur(i.price) }}</span>
+            <strong class="text-nowrap">{{ eur(payPrices[n]) }}</strong>
+          </li>
+        </ul>
+      </template>
+      <p v-else class="mb-0">{{ confirm.text }}</p>
       <div v-if="busy" class="mt-3 text-secondary">
         <span class="spinner-border spinner-border-sm me-2" role="status"></span>{{ busy }}
       </div>
       <template #footer>
         <button class="btn btn-outline-secondary" :disabled="!!busy" @click="confirm = null">Indietro</button>
-        <button class="btn" :class="confirm.cls" :disabled="!!busy" @click="confirm.action()">{{ confirm.label }}</button>
+        <button class="btn" :class="confirm.cls" :disabled="!!busy || (confirm.pay && !payPrices)" @click="confirm.action()">
+          {{ confirm.label }}
+        </button>
       </template>
     </BaseModal>
   </div>

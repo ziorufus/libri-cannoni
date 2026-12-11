@@ -315,16 +315,35 @@ async def remove_items(db: Session, order: Order, items: list[OrderItem], by: st
         db.commit()
 
 
-async def pay_order(db: Session, order: Order, by: str) -> None:
+def split_total(total: float, prices: list[float]) -> list[float]:
+    """Ripartisce `total` tra gli articoli in proporzione ai prezzi, al centesimo: i
+    centesimi che avanzano vanno agli articoli con la parte frazionaria più grande (a
+    parità, al primo). Se i prezzi sono tutti zero, in parti uguali. La stessa regola è
+    in OrderDetail.vue (anteprima)."""
+    target = round(total * 100)
+    weights = [round(p * 100) for p in prices]
+    if sum(weights) == 0:
+        weights = [1] * len(prices)
+    w = sum(weights)
+    cents = [target * x // w for x in weights]
+    rest = target - sum(cents)
+    for i in sorted(range(len(weights)), key=lambda i: (-(target * weights[i] % w), i))[:rest]:
+        cents[i] += 1
+    return [c / 100 for c in cents]
+
+
+async def pay_order(db: Session, order: Order, by: str, total: float | None = None) -> None:
     """Ordine pagato: elimina gli annunci da Vinted, poi porta i libri alla fase Pagato
     con il prezzo dell'ordine (venduti a mano: non si sincronizzano più con Vinted).
-    Se Vinted fallisce non cambia nulla sul sito; riprovando, gli annunci già eliminati
-    non danno errore."""
+    Con `total` (donazione effettiva) i prezzi degli articoli vengono ricalcolati in
+    proporzione. Se Vinted fallisce non cambia nulla sul sito; riprovando, gli annunci
+    già eliminati non danno errore."""
     if order.status != "open":
         raise OrderError("L'ordine non è più aperto")
     items = order.active_items
     if not items:
         raise OrderError("L'ordine non ha articoli")
+    new_prices = split_total(total, [it.price for it in items]) if total is not None else None
     worker = f"ordine n. {order.id} ({by})"
     notes: dict[int, str] = {}
     for n, it in enumerate(items):
@@ -338,6 +357,9 @@ async def pay_order(db: Session, order: Order, by: str) -> None:
         except VintedOpError as exc:
             raise OrderError(f"Vinted non ha permesso di eliminare l'annuncio di «{it.title}»: {exc}", 502) from exc
     now = utcnow()
+    if new_prices is not None:
+        for it, price in zip(items, new_prices):
+            it.price = price
     for it in items:
         book = it.book
         if book is None:
