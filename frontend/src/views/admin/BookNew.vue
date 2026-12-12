@@ -1,10 +1,10 @@
 <script setup>
-// Inserimento di un libro: si scattano N foto con getUserMedia(), se ne vedono
+// Inserimento di un articolo (libro, CD, DVD, ...): si scattano N foto con getUserMedia(), se ne vedono
 // le miniature (nell'ordine di scatto), si eliminano quelle venute male e si
 // conferma. Le foto inviate al backend sono quelle ad alta risoluzione.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
-import { uploadForm } from '../../api'
+import { api, uploadForm } from '../../api'
 import BaseModal from '../../components/BaseModal.vue'
 import { loadMeta, meta } from '../../meta'
 import { fmtBytes } from '../../utils'
@@ -27,6 +27,7 @@ const warmingUp = ref(false)
 const photos = ref([]) // { key, blob, thumb, width, height }
 const notes = ref('')
 const condition = ref('') // '' = usa il valore di Claude
+const kind = ref('libro') // tipologia: predefinita l'ultima inserita dall'utente (vedi onMounted)
 const preview = ref(null) // { index, url }
 const strip = ref(null)
 
@@ -242,6 +243,7 @@ async function submit() {
   const form = new FormData()
   form.append('notes', notes.value)
   form.append('condition', condition.value)
+  form.append('kind', kind.value)
   photos.value.forEach((p, i) => {
     const ext = p.blob.type === 'image/png' ? 'png' : 'jpg'
     form.append('photos', p.blob, `foto-${String(i + 1).padStart(2, '0')}.${ext}`)
@@ -267,6 +269,9 @@ const beforeUnload = (e) => {
 
 onMounted(() => {
   loadMeta().catch(() => {})
+  api('/api/admin/last-kind')
+    .then((r) => (kind.value = r.kind))
+    .catch(() => {})
   startCamera()
   window.addEventListener('beforeunload', beforeUnload)
 })
@@ -286,7 +291,7 @@ onBeforeRouteLeave(() => {
   <div class="mx-auto" style="max-width: 44rem">
     <div class="d-flex align-items-center gap-2 mb-3">
       <RouterLink :to="{ name: 'books' }" class="btn btn-sm btn-light"><i class="bi bi-arrow-left"></i></RouterLink>
-      <h1 class="h4 mb-0">Nuovo libro</h1>
+      <h1 class="h4 mb-0">Nuovo articolo</h1>
     </div>
 
     <!-- Fotocamera -->
@@ -366,13 +371,8 @@ onBeforeRouteLeave(() => {
         <span class="badge rounded-pill text-bg-dark position-absolute bottom-0 start-0 m-1" style="top: auto">{{ i + 1 }}</span>
       </button>
     </div>
-    <p class="small text-secondary mb-3">
-      <template v-if="photos.length">
-        {{ photos.length }} foto · {{ fmtBytes(totalSize) }} · tocca una miniatura per vederla o eliminarla
-      </template>
-      <template v-else>
-        Fotografa copertina, retro, costa, frontespizio, colophon ed eventuali difetti.
-      </template>
+    <p v-if="photos.length" class="small text-secondary mb-3">
+      {{ photos.length }} foto · {{ fmtBytes(totalSize) }} · tocca una miniatura per vederla o eliminarla
     </p>
 
     <div class="mb-3">
@@ -399,8 +399,15 @@ onBeforeRouteLeave(() => {
         class="form-control"
         @focus="stopCamera"
         rows="3"
-        placeholder="Informazioni che non si vedono dalle foto (es. pagine sottolineate, dedica, provenienza…)"
+        placeholder="Informazioni che non si vedono dalle foto (es. difetti, dedica, provenienza…)"
       ></textarea>
+    </div>
+
+    <div class="mb-3">
+      <label for="kind" class="form-label fw-semibold">Tipologia</label>
+      <select id="kind" v-model="kind" class="form-select">
+        <option v-for="t in meta.item_types || []" :key="t.key" :value="t.key">{{ t.label }}</option>
+      </select>
     </div>
 
     <div v-if="submitError" class="alert alert-danger small">{{ submitError }}</div>
@@ -411,7 +418,7 @@ onBeforeRouteLeave(() => {
       <button class="btn btn-primary btn-lg" :disabled="!photos.length || uploading" @click="submit">
         <span v-if="uploading" class="spinner-border spinner-border-sm me-2"></span>
         <i v-else class="bi bi-check2-circle me-2"></i>
-        {{ uploading ? `Invio… ${Math.round(progress * 100)}%` : `Inserisci libro (${photos.length} foto)` }}
+        {{ uploading ? `Invio… ${Math.round(progress * 100)}%` : `Inserisci articolo (${photos.length} foto)` }}
       </button>
     </div>
 

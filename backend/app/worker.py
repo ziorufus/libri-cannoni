@@ -300,6 +300,7 @@ class Worker:
                     id=book.id,
                     phase=book.phase,
                     attempt=book.attempts + 1,
+                    kind=book.kind,
                     notes=book.notes,
                     photo_files=[p.filename for p in book.photos],
                     settings=settings,

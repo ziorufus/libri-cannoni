@@ -1,7 +1,8 @@
 """Creazione della bozza di annuncio su Vinted (fase 3), tramite vinted-lister.
 
 Equivale a `vinted draft --photo ... --title ... --description ... --isbn ...
---category ... --condition ... --price ... --attr language_book=... --no-move`.
+--category ... --condition ... --price ... --attr language_book=... --no-move`
+(ISBN e lingua solo per i libri).
 Come la ricerca, va chiamata in un thread (il pacchetto è sincrono).
 """
 
@@ -13,7 +14,7 @@ from typing import Any
 
 from .vinted_search import VintedOpError, new_client, wrap_error
 
-# Segnaposto per i libri senza ISBN
+# Segnaposto per i libri senza ISBN (gli altri articoli non mandano l'ISBN)
 NO_ISBN = "0000000000000"
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -34,10 +35,10 @@ def render_description(template: str, values: dict[str, str]) -> str:
 class DraftData:
     title: str
     description: str
-    isbn: str
+    isbn: str | None  # None: articolo che non è un libro
     category: str
     condition: str
-    language: str
+    language: str | None  # attributo language_book, solo per i libri
     price: float
     photos: list[Path]
 
@@ -70,7 +71,7 @@ def create_draft(d: DraftData) -> dict[str, Any]:
         raise VintedOpError(f'Condizioni "{d.condition}" non riconosciute. Valori ammessi: {names}', permanent=True)
 
     try:
-        attributes = resolver.attributes([f"language_book={d.language}"])
+        attributes = resolver.attributes([f"language_book={d.language}"] if d.language else [])
     except ValueError:
         raise VintedOpError(
             f'Lingua "{d.language}" non riconosciuta da Vinted (es. Italiano, Inglese, Francese)', permanent=True

@@ -40,6 +40,8 @@ class Book(Base):
     __tablename__ = "books"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Tipologia dell'articolo: una chiave di item_types.ITEM_TYPES (libro, cd, dvd, ...)
+    kind: Mapped[str] = mapped_column(String(20), default="libro", server_default="libro", index=True)
     # Nome visualizzato ("Titolo - Autore"), ricavato dal JSON di Claude o scritto a mano
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")

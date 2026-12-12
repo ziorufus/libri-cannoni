@@ -142,6 +142,22 @@ const savePrice = () =>
     priceDraft.value = priceText(book.value.price)
   })
 
+const saveKind = (event) => {
+  const value = event.target.value
+  const back = book.value.claude_output || book.value.phase > 1
+  if (back && !confirm("Cambiando tipologia l'articolo torna alla fase 1: Claude rifà l'analisi con il prompt della nuova tipologia. Continuare?")) {
+    event.target.value = book.value.kind
+    return
+  }
+  return act(async () => {
+    try {
+      book.value = await api(`/api/admin/books/${props.id}`, { method: 'PATCH', body: { kind: value } })
+    } finally {
+      event.target.value = book.value.kind
+    }
+  })
+}
+
 const saveCondition = (value) =>
   act(async () => {
     book.value = await api(`/api/admin/books/${props.id}`, { method: 'PATCH', body: { condition: value } })
@@ -380,6 +396,22 @@ onBeforeUnmount(() => clearInterval(timer))
         </button>
       </div>
 
+      <!-- Tipologia -->
+      <h2 class="h6 text-uppercase text-secondary">Tipologia</h2>
+      <select
+        class="form-select mb-1"
+        style="max-width: 20rem"
+        :value="book.kind"
+        :disabled="busy || !!book.vinted_draft || book.status === 'running'"
+        @change="saveKind"
+      >
+        <option v-for="t in meta.item_types || []" :key="t.key" :value="t.key">{{ t.label }}</option>
+      </select>
+      <div class="small text-secondary mb-4">
+        <template v-if="book.vinted_draft">Non si può cambiare: la bozza su Vinted è già stata creata.</template>
+        <template v-else>Decide prompt di Claude, ricerca dei prezzi e categoria della bozza su Vinted.</template>
+      </div>
+
       <!-- Condizioni -->
       <h2 class="h6 text-uppercase text-secondary">Condizioni</h2>
       <select
@@ -419,7 +451,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <div class="mb-4">
         <template v-if="vinted">
           <div class="small text-secondary mb-2">
-            Ricerca per ISBN <span class="user-select-all">{{ vinted.query }}</span>
+            Testo cercato: <span class="user-select-all">{{ vinted.query }}</span>
             <template v-if="vinted.conditions?.length"> · condizioni {{ vinted.conditions.join(', ') }}</template>
             · {{ fmtRelative(vinted.searched_at) }}
           </div>
@@ -443,7 +475,7 @@ onBeforeUnmount(() => clearInterval(timer))
               Claude: {{ vinted.check.compatible.length }} annunci compatibili su {{ vinted.items.length }}
               (la mediana è calcolata solo su questi)
             </template>
-            <template v-else>Claude: nessuno degli annunci riguarda questo libro, inserisci il prezzo a mano</template>
+            <template v-else>Claude: nessuno degli annunci riguarda questo articolo, inserisci il prezzo a mano</template>
             <template v-if="vinted.check.reason"> — {{ vinted.check.reason }}</template>
           </div>
           <div v-if="vinted.items.length" class="list-group shadow-sm">
@@ -455,7 +487,7 @@ onBeforeUnmount(() => clearInterval(timer))
               rel="noopener"
               class="list-group-item list-group-item-action d-flex gap-3 align-items-baseline small"
               :class="{ 'text-decoration-line-through text-secondary': it.compatible === false }"
-              :title="it.compatible === false ? 'Scartato da Claude: non riguarda questo libro' : undefined"
+              :title="it.compatible === false ? 'Scartato da Claude: non riguarda questo articolo' : undefined"
             >
               <strong class="text-nowrap" style="min-width: 4.5rem">{{ fmtPrice(it.price, it.currency) }}</strong>
               <span class="flex-grow-1 text-break">{{ it.title }}</span>
@@ -464,8 +496,9 @@ onBeforeUnmount(() => clearInterval(timer))
           </div>
           <p v-else class="small text-secondary mb-0">Nessun annuncio trovato.</p>
         </template>
-        <p v-else-if="book.phase > 2 && !book.isbn" class="small text-secondary mb-0">
-          Ricerca saltata: il JSON di Claude non contiene un ISBN.
+        <p v-else-if="book.phase > 2" class="small text-secondary mb-0">
+          Ricerca saltata: nel JSON di Claude non c'è niente da cercare (l'ISBN per i libri, il titolo per gli
+          altri articoli).
         </p>
         <p v-else-if="idleAutomatic && book.phase === 2" class="small text-secondary mb-0">
           Ricerca non ancora eseguita<template v-if="book.isbn"> (ISBN {{ book.isbn }})</template>: premi
@@ -473,7 +506,8 @@ onBeforeUnmount(() => clearInterval(timer))
         </p>
         <p v-else class="small text-secondary mb-0">
           <template v-if="book.isbn">La ricerca per ISBN {{ book.isbn }} verrà fatta nella fase 2.</template>
-          <template v-else>La ricerca verrà fatta nella fase 2, se il JSON di Claude contiene l'ISBN.</template>
+          <template v-else-if="book.kind === 'libro'">La ricerca verrà fatta nella fase 2, se il JSON di Claude contiene l'ISBN.</template>
+          <template v-else>La ricerca per titolo e autore verrà fatta nella fase 2.</template>
         </p>
       </div>
 
@@ -623,7 +657,9 @@ onBeforeUnmount(() => clearInterval(timer))
             </div>
             <div v-if="!book.vinted_draft.external" class="text-secondary mt-1">
               {{ fmtPrice(book.vinted_draft.price, book.vinted_draft.currency) }} · {{ book.vinted_draft.category }} ·
-              {{ book.vinted_draft.condition }} · {{ book.vinted_draft.language }} · ISBN {{ book.vinted_draft.isbn }} ·
+              {{ book.vinted_draft.condition }} ·
+              <template v-if="book.vinted_draft.language">{{ book.vinted_draft.language }} · </template>
+              <template v-if="book.vinted_draft.isbn">ISBN {{ book.vinted_draft.isbn }} · </template>
               {{ book.vinted_draft.photos }} foto
             </div>
             <button

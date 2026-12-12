@@ -14,6 +14,7 @@ const error = ref('')
 const statusFilter = ref('')
 const route = useRoute()
 const phaseFilter = ref(route.query.phase !== undefined ? Number(route.query.phase) : '')
+const kindFilter = ref('')
 let timer = null
 const router = useRouter()
 
@@ -145,6 +146,7 @@ async function load() {
   const params = new URLSearchParams()
   if (statusFilter.value) params.set('status', statusFilter.value)
   if (phaseFilter.value !== '') params.set('phase', phaseFilter.value)
+  if (kindFilter.value) params.set('kind', kindFilter.value)
   try {
     const data = await api(`/api/admin/books?${params}`)
     books.value = data.books
@@ -281,13 +283,17 @@ onBeforeUnmount(() => clearInterval(timer))
         <option value="">Tutte le fasi</option>
         <option v-for="p in meta.phases" :key="p.number" :value="p.number">{{ p.number }} · {{ p.label }}</option>
       </select>
+      <select v-model="kindFilter" class="form-select form-select-sm w-auto" @change="load">
+        <option value="">Tutte le tipologie</option>
+        <option v-for="t in meta.item_types || []" :key="t.key" :value="t.key">{{ t.label }}</option>
+      </select>
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
     <div v-if="loading" class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
     <div v-else-if="!books.length" class="text-center text-secondary py-5">
       <i class="bi bi-inbox display-5 d-block mb-2"></i>
-      Nessun libro{{ statusFilter || phaseFilter !== '' ? ' con questi filtri' : '' }}.
+      Nessun articolo{{ statusFilter || phaseFilter !== '' || kindFilter ? ' con questi filtri' : '' }}.
     </div>
 
     <div v-else class="list-group shadow-sm mb-5">
@@ -332,6 +338,7 @@ onBeforeUnmount(() => clearInterval(timer))
           </div>
           <div class="d-flex flex-wrap gap-1 align-items-center mt-1">
             <StatusBadges :book="b" />
+            <span v-if="b.kind !== 'libro'" class="badge rounded-pill text-bg-info fw-normal">{{ b.kind_label }}</span>
             <span v-if="b.condition" class="badge rounded-pill text-bg-light border text-capitalize fw-normal">
               {{ b.condition }}
             </span>

@@ -77,13 +77,26 @@ l'utente di uvicorn deve poter scrivere nel file e nella sua cartella.
 **Foto.** Il libro 57 ha le sue foto originali in `$BOOKS_DIR/57/01.jpg, 02.jpg, …`
 (in ordine di scatto). Le miniature stanno in `$BOOKS_DIR/.thumbs/57/`.
 
+### Tipologie di articoli
+
+Oltre ai libri si possono inserire CD, vinili, DVD, Blu-Ray e VHS. L'elenco è fisso in
+[backend/app/item_types.py](backend/app/item_types.py) (con la categoria Vinted della bozza);
+prompt di Claude, categorie della ricerca, numero di annunci, prompt di controllo e modello
+della descrizione sono impostazioni, una per tipologia (gruppi "Tipologia · …"). Tutte le
+tipologie usano le stesse chiavi del JSON di Claude: per musica e video "autore" è
+l'artista o il regista, "editore" l'etichetta o la distribuzione. Solo i libri mandano a
+Vinted ISBN e lingua; per gli altri la categoria della bozza è fissa. La tipologia si
+sceglie all'inserimento (predefinita: l'ultima usata dallo stesso utente) e si cambia dalla
+scheda finché non c'è la bozza su Vinted: se l'analisi è già stata fatta, l'articolo torna
+alla fase 1.
+
 ### Fasi e processo in background
 
 | Fase | Nome | Cosa fa il processo |
 |---|---|---|
 | 0 | Inserito | controlla che le foto ci siano |
-| 1 | Analisi Claude | `claude -p` lanciato dentro `$BOOKS_DIR/<id>`, con il prompt (e note) su stdin; l'output va in `books.claude_output` |
-| 2 | Prezzi Vinted | cerca su Vinted l'ISBN del JSON di Claude (categoria libri, condizioni ottime/buone, max 10 annunci) e salva prezzi e annunci in `books.vinted_prices`; senza ISBN o senza risultati la fase si considera fatta. Se trova annunci, Claude (prompt nelle Impostazioni) indica quali riguardano davvero il libro: la mediana si calcola solo su quelli e, se nessuno è compatibile, il prezzo resta da inserire a mano. Se il prezzo è vuoto lo calcola: mediana degli annunci compatibili di Vinted (con ISBN) o prezzo di Claude (senza ISBN), arrotondato all'euro, mai sotto il minimo |
+| 1 | Analisi Claude | `claude -p` lanciato dentro `$BOOKS_DIR/<id>`, con il prompt della tipologia (e le note) su stdin; l'output va in `books.claude_output` |
+| 2 | Prezzi Vinted | cerca su Vinted l'ISBN del JSON di Claude per i libri, "titolo autore" (e poi il solo titolo, se non trova nulla) per le altre tipologie, nelle categorie e con il numero massimo di annunci della tipologia e salva prezzi e annunci in `books.vinted_prices`; senza ISBN o senza risultati la fase si considera fatta. Se trova annunci, Claude (prompt nelle Impostazioni) indica quali riguardano davvero il libro: la mediana si calcola solo su quelli e, se nessuno è compatibile, il prezzo resta da inserire a mano. Se il prezzo è vuoto lo calcola: mediana degli annunci compatibili di Vinted (con ISBN) o prezzo di Claude (senza ISBN), arrotondato all'euro, mai sotto il minimo |
 | 3 | Bozza Vinted | crea la bozza su Vinted (equivalente di `vinted draft ... --no-move`) e la salva in `books.vinted_draft`. Richiede il prezzo; **in pausa** per impostazione predefinita |
 | 4 | Pubblicazione | chiede a Vinted di pubblicare la bozza (equivalente di `vinted publish ID`). **In pausa** per impostazione predefinita |
 | 5 | Approvazione Vinted | ogni N minuti (impostazione, default 2) legge l'annuncio come `vinted item ID`: il 404 vuol dire "ancora in approvazione". Se Vinted lo pubblica si passa alla fase 6; se lo riporta in bozza il libro torna **fermo** alla fase 4 (dopo eventuali correzioni sul sito: "Esegui la fase"). Dopo il numero massimo di controlli (default 20) il libro va in "Fallito": "Riprova" ricomincia i controlli senza ripubblicare |

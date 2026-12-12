@@ -27,6 +27,7 @@ from typing import Any
 
 from .claude_json import book_condition, book_isbn, book_name, claude_number, claude_value, parse_output
 from .config import config
+from .item_types import item_type, type_setting
 from .storage import book_dir
 from .vinted_draft import NO_ISBN, DraftData, create_draft, item_state, publish_draft, render_description
 from .vinted_search import VintedOpError, describe, price_summary, search_prices
@@ -41,6 +42,7 @@ class BookSnapshot:
     id: int
     phase: int
     attempt: int
+    kind: str
     notes: str
     photo_files: list[str]
     settings: dict[str, Any]
@@ -160,7 +162,7 @@ async def call_claude(book: BookSnapshot, prompt: str) -> PhaseResult:
 
 
 async def run_claude(book: BookSnapshot) -> PhaseResult:
-    answer = await call_claude(book, build_prompt(book.settings["claude_prompt"], book))
+    answer = await call_claude(book, build_prompt(type_setting(book.settings, book.kind, "claude_prompt"), book))
     if not answer.ok:
         return answer
     out = answer.output
@@ -178,46 +180,66 @@ async def run_claude(book: BookSnapshot) -> PhaseResult:
     return PhaseResult(True, output=out, updates=updates, fill_if_empty=fill)
 
 
-# --- Fase 2: prezzi degli stessi libri su Vinted -------------------------------
+# --- Fase 2: prezzi degli stessi articoli su Vinted ------------------------------
+
+def search_terms(book, settings: dict[str, Any]) -> list[str]:
+    """Testi da cercare su Vinted, nell'ordine (il secondo solo se il primo non trova
+    annunci). Libri: l'ISBN. Altre tipologie: "titolo autore", poi il solo titolo.
+    Elenco vuoto se non c'è niente da cercare (si usa il prezzo di Claude)."""
+    if item_type(book.kind).book:
+        isbn = book_isbn(book.claude_output, settings["json_isbn_key"])
+        return [isbn] if isbn else []
+    title = claude_value(book.claude_output, settings["json_title_key"])
+    if not title:
+        return []
+    author = claude_value(book.claude_output, settings["json_author_key"])
+    return [f"{title} {author}", title] if author else [title]
+
 
 async def search_vinted(book: BookSnapshot) -> PhaseResult:
-    isbn = book_isbn(book.claude_output, book.settings["json_isbn_key"])
-    if not isbn:
-        # Niente ISBN: la fase si considera fatta, senza chiamare Vinted; il
+    s = book.settings
+    terms = search_terms(book, s)
+    if not terms:
+        # Niente da cercare: la fase si considera fatta, senza chiamare Vinted; il
         # prezzo (se manca) è quello proposto da Claude
-        claude_price = claude_number(book.claude_output, book.settings["json_price_key"])
+        claude_price = claude_number(book.claude_output, s["json_price_key"])
+        what = "ISBN" if item_type(book.kind).book else "titolo"
         return PhaseResult(
             True,
-            output="ISBN non presente nel JSON di Claude: ricerca su Vinted saltata",
+            output=f"{what} non presente nel JSON di Claude: ricerca su Vinted saltata",
             updates={"vinted_prices": None},
-            fill_if_empty=_price_fill(claude_price, book.settings),
+            fill_if_empty=_price_fill(claude_price, s),
         )
-    try:
-        result = await asyncio.to_thread(
-            search_prices,
-            isbn,
-            book.settings["vinted_search_categories"],
-            book.settings["vinted_search_conditions"],
-            book.settings["vinted_search_limit"],
-        )
-    except VintedOpError as exc:
-        return PhaseResult(False, error=str(exc), retry=not exc.permanent)
-    output = describe(result)
-    if result["items"] and book.settings["vinted_check_enabled"]:
-        # Claude dice quali annunci riguardano davvero il libro: la mediana si
+    outputs = []
+    for text in terms:
+        try:
+            result = await asyncio.to_thread(
+                search_prices,
+                text,
+                type_setting(s, book.kind, "vinted_search_categories"),
+                s["vinted_search_conditions"],
+                type_setting(s, book.kind, "vinted_search_limit"),
+            )
+        except VintedOpError as exc:
+            return PhaseResult(False, error=str(exc), retry=not exc.permanent)
+        outputs.append(describe(result))
+        if result["items"]:
+            break
+    if result["items"] and s["vinted_check_enabled"]:
+        # Claude dice quali annunci riguardano davvero l'articolo: la mediana si
         # calcola solo su quelli (se nessuno lo è, il prezzo resta vuoto)
-        check = await check_listings(book, isbn, result)
+        check = await check_listings(book, result)
         if not check.ok:
             return check
-        output += "\n" + check.output
+        outputs.append(check.output)
     # Anche senza risultati la fase è fatta: si salva la ricerca con elenco vuoto.
     # Il prezzo (se manca) è la mediana di Vinted; senza annunci resta vuoto.
     median = (result["summary"] or {}).get("median")
     return PhaseResult(
         True,
-        output=output,
+        output="\n".join(outputs),
         updates={"vinted_prices": json.dumps(result, ensure_ascii=False)},
-        fill_if_empty=_price_fill(median, book.settings),
+        fill_if_empty=_price_fill(median, s),
     )
 
 
@@ -252,8 +274,8 @@ def _compatible_numbers(answer: str, count: int) -> tuple[list[int], str] | None
     return sorted(numbers), str(reason).strip() if reason not in (None, "") else ""
 
 
-async def check_listings(book: BookSnapshot, isbn: str, result: dict[str, Any]) -> PhaseResult:
-    """Chiede a Claude quali annunci di `result` riguardano il libro e aggiorna
+async def check_listings(book: BookSnapshot, result: dict[str, Any]) -> PhaseResult:
+    """Chiede a Claude quali annunci di `result` riguardano l'articolo e aggiorna
     `result` (in place): `compatible` su ogni annuncio, `summary` sui soli
     compatibili, `summary_all` su tutti, `check` con l'esito."""
     s = book.settings
@@ -263,10 +285,13 @@ async def check_listings(book: BookSnapshot, isbn: str, result: dict[str, Any]) 
         or (book.description or "").strip()
         or "(titolo non noto)"
     )
+    isbn = book_isbn(book.claude_output, s["json_isbn_key"]) if item_type(book.kind).book else None
     prompt = (
-        s["vinted_check_prompt"]
+        type_setting(s, book.kind, "vinted_check_prompt")
         .replace("{titoloautore}", title_author)
-        .replace("{isbn}", isbn)
+        .replace("{ricerca}", result["query"])
+        .replace("{isbn}", isbn or "")
+        .replace("{tipo}", item_type(book.kind).label)
         .replace("{elenco}", listings_table(items))
     )
     answer = await call_claude(book, prompt)
@@ -321,9 +346,10 @@ def _price_fill(value: float | None, settings: dict[str, Any]) -> dict[str, Any]
 # --- Fase 3: bozza su Vinted -------------------------------------------------
 
 def suggested_price(book, settings: dict[str, Any]) -> int | None:
-    """Prezzo secondo le regole della fase 2 (mediana di Vinted con ISBN, prezzo di
-    Claude senza), arrotondato e con il minimo; None se non è calcolabile."""
-    if book_isbn(book.claude_output, settings["json_isbn_key"]):
+    """Prezzo secondo le regole della fase 2 (mediana di Vinted se c'era qualcosa da
+    cercare, altrimenti prezzo di Claude), arrotondato e con il minimo; None se non
+    è calcolabile."""
+    if search_terms(book, settings):
         try:
             prices = json.loads(book.vinted_prices) if book.vinted_prices else {}
         except ValueError:
@@ -343,15 +369,19 @@ def require_price(book, settings: dict[str, Any]) -> str | None:
             f"Manca il prezzo: quello calcolato ({suggested} €) non è stato applicato. "
             "Usa \"Usa il prezzo calcolato\" nella sezione Prezzo, o inseriscilo a mano."
         )
-    if book_isbn(book.claude_output, settings["json_isbn_key"]):
+    book_kind = item_type(book.kind).book
+    if search_terms(book, settings):
         if (reason := no_compatible_listings(book)) is not None:
             why = f" ({reason})" if reason else ""
+            what = "questo libro" if book_kind else "questo articolo"
             return (
-                f"Manca il prezzo: nessuno degli annunci trovati su Vinted riguarda questo libro{why}. "
+                f"Manca il prezzo: nessuno degli annunci trovati su Vinted riguarda {what}{why}. "
                 "Inserisci il prezzo a mano."
             )
-        return "Manca il prezzo: ISBN presente ma nessun prezzo trovato su Vinted. Inserisci il prezzo a mano."
-    return "Manca il prezzo: nessun ISBN e nessun prezzo da Claude. Inserisci il prezzo a mano."
+        what = "ISBN presente" if book_kind else "ricerca per titolo eseguita"
+        return f"Manca il prezzo: {what} ma nessun prezzo trovato su Vinted. Inserisci il prezzo a mano."
+    what = "nessun ISBN" if book_kind else "nessun titolo da cercare"
+    return f"Manca il prezzo: {what} e nessun prezzo da Claude. Inserisci il prezzo a mano."
 
 
 def _claude(book: BookSnapshot, key_setting: str) -> str:
@@ -371,13 +401,15 @@ DESCRIPTION_KEYS = {
 }
 
 
-def listing_description(claude_output: str | None, condition: str | None, settings: dict[str, Any]) -> str:
+def listing_description(
+    claude_output: str | None, condition: str | None, settings: dict[str, Any], kind: str | None
+) -> str:
     """Descrizione dell'annuncio (modello nelle Impostazioni + JSON di Claude): la usa
     la bozza su Vinted e la mostra l'area riservata."""
     values = {name: claude_value(claude_output, settings[key]) for name, key in DESCRIPTION_KEYS.items()}
     # testo descrittivo dal JSON; in mancanza, le condizioni del libro (ottime/buone/discrete)
     values["condizioni"] = claude_value(claude_output, settings["json_condition_text_key"]) or condition or ""
-    return render_description(settings["vinted_description_template"], values)
+    return render_description(type_setting(settings, kind, "vinted_description_template"), values)
 
 
 async def create_vinted_draft(book: BookSnapshot) -> PhaseResult:
@@ -392,15 +424,19 @@ async def create_vinted_draft(book: BookSnapshot) -> PhaseResult:
     s = book.settings
     title = (book.description or "").strip()
     if not title:
-        return fail("Il libro non ha un nome (titolo dell'annuncio)")
+        return fail("L'articolo non ha un nome (titolo dell'annuncio)")
     if len(title) > (limit := s["title_max_length"]):
-        return fail(f"Il nome del libro è lungo {len(title)} caratteri: Vinted ne accetta al massimo {limit}. Accorcialo.")
+        return fail(f"Il nome dell'articolo è lungo {len(title)} caratteri: Vinted ne accetta al massimo {limit}. Accorcialo.")
     if book.price is None:
         return fail("Manca il prezzo")
 
-    category = _claude(book, "json_category_key")
-    if not category:
-        return fail(f'Il JSON di Claude non contiene la categoria (chiave "{s["json_category_key"]}")')
+    itype = item_type(book.kind)
+    if itype.draft_catalog_id is not None:
+        category = str(itype.draft_catalog_id)  # categoria fissa della tipologia
+    else:
+        category = _claude(book, "json_category_key")
+        if not category:
+            return fail(f'Il JSON di Claude non contiene la categoria (chiave "{s["json_category_key"]}")')
     if book.condition_manual and book.condition:
         condition = book.condition
     else:
@@ -409,15 +445,17 @@ async def create_vinted_draft(book: BookSnapshot) -> PhaseResult:
             return fail(
                 f'Il JSON di Claude non contiene le condizioni per Vinted (chiave "{s["json_vinted_condition_key"]}")'
             )
-    language = _claude(book, "json_language_key")
-    if not language:
-        return fail(f'Il JSON di Claude non contiene la lingua (chiave "{s["json_language_key"]}")')
-    language = language[:1].upper() + language[1:]
+    language = None
+    if itype.book:  # attributo language_book: solo per i libri
+        language = _claude(book, "json_language_key")
+        if not language:
+            return fail(f'Il JSON di Claude non contiene la lingua (chiave "{s["json_language_key"]}")')
+        language = language[:1].upper() + language[1:]
 
     data = DraftData(
         title=title,
-        description=listing_description(book.claude_output, book.condition, s),
-        isbn=book_isbn(book.claude_output, s["json_isbn_key"]) or NO_ISBN,
+        description=listing_description(book.claude_output, book.condition, s, book.kind),
+        isbn=(book_isbn(book.claude_output, s["json_isbn_key"]) or NO_ISBN) if itype.book else None,
         category=category,
         condition=condition,
         language=language,
@@ -513,7 +551,8 @@ PHASES: dict[int, Phase] = {
         Phase(
             2,
             "Prezzi Vinted",
-            "Ricerca su Vinted, per ISBN, degli annunci dello stesso libro e dei loro prezzi.",
+            "Ricerca su Vinted degli annunci dello stesso articolo (per ISBN i libri, per titolo e autore "
+            "le altre tipologie) e dei loro prezzi.",
             search_vinted,
             min_gap_default=30,
         ),

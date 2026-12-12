@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..claude_json import book_condition, book_isbn, book_name
 from ..db import get_db, utcnow
 from ..jobs import INBOX_BOOTSTRAP, load_data
+from ..item_types import DEFAULT_KIND, ITEM_TYPES, item_type
 from ..models import BOOK_CONDITIONS, Book, Donation, DonationBook, JobState, PhaseRun, Photo
 from ..orders import active_order_id, active_orders_by_book
 from ..listing_sync import (
@@ -85,6 +86,8 @@ def _book_summary(b: Book, order_id: int | None = None) -> dict:
     phase = PHASES.get(b.phase)
     return {
         "id": b.id,
+        "kind": item_type(b.kind).key,
+        "kind_label": item_type(b.kind).label,
         "description": b.description,
         "condition": b.condition,
         "condition_manual": bool(b.condition_manual),
@@ -153,7 +156,7 @@ def _book_detail(b: Book, db: Session) -> dict:
         "forced": b.force_phase is not None and b.force_phase == b.phase,
         "folder": str(book_dir(b.id)),
         "claude_output": b.claude_output,
-        "isbn": book_isbn(b.claude_output, get_setting(db, "json_isbn_key")),
+        "isbn": book_isbn(b.claude_output, get_setting(db, "json_isbn_key")) if item_type(b.kind).book else None,
         "vinted_prices": _json_column(b.vinted_prices),
         "vinted_draft": _json_column(b.vinted_draft),
         "donation": _donation_of(db, b.id),
@@ -189,6 +192,7 @@ def meta(db: Session = Depends(get_db), _: CurrentUser = Depends(require_admin))
     return {
         "photo_max_side": get_setting(db, "photo_max_side"),
         "conditions": list(BOOK_CONDITIONS),
+        "item_types": [{"key": t.key, "label": t.label} for t in ITEM_TYPES.values()],
         "phases": [
             {"number": p.number, "label": p.label, "description": p.description, "automatic": p.handler is not None}
             for p in PHASES.values()
@@ -207,16 +211,26 @@ def meta(db: Session = Depends(get_db), _: CurrentUser = Depends(require_admin))
 
 # --- CRUD libri -------------------------------------------------------------------
 
+@router.get("/last-kind")
+def last_kind(db: Session = Depends(get_db), cu: CurrentUser = Depends(require_admin)):
+    """Tipologia dell'ultimo articolo inserito dall'utente (predefinita per il prossimo)."""
+    kind = db.scalar(select(Book.kind).where(Book.created_by == cu.email).order_by(Book.id.desc()).limit(1))
+    return {"kind": kind if kind in ITEM_TYPES else DEFAULT_KIND}
+
+
 @router.get("/books")
 def list_books(
     phase: int | None = None,
     status: str | None = None,
+    kind: str | None = None,
     db: Session = Depends(get_db),
     _: CurrentUser = Depends(require_admin),
 ):
     q = select(Book).options(selectinload(Book.photos)).order_by(Book.id.desc())
     if phase is not None:
         q = q.where(Book.phase == phase)
+    if kind:
+        q = q.where(Book.kind == kind)
     if status:
         q = q.where(Book.status == status)
     books = db.scalars(q).all()
@@ -232,14 +246,16 @@ async def create_book(
     notes: Annotated[str, Form()] = "",
     # "" = usa il valore di Claude
     condition: Annotated[str, Form()] = "",
+    kind: Annotated[str, Form()] = DEFAULT_KIND,
     db: Session = Depends(get_db),
     cu: CurrentUser = Depends(require_admin),
 ):
     if not photos:
         raise HTTPException(400, "Serve almeno una fotografia")
     condition = _check_condition(condition)
+    kind = _check_kind(kind)
     if len(photos) > MAX_PHOTOS:
-        raise HTTPException(400, f"Al massimo {MAX_PHOTOS} fotografie per libro")
+        raise HTTPException(400, f"Al massimo {MAX_PHOTOS} fotografie per articolo")
 
     # L'ordine dei file nel multipart è l'ordine di scatto
     images = []
@@ -250,6 +266,7 @@ async def create_book(
         images.append(data)
 
     book = Book(
+        kind=kind,
         notes=notes.strip(),
         condition=condition,
         condition_manual=condition is not None,
@@ -292,7 +309,39 @@ def _check_condition(value: str | None) -> str | None:
     return value
 
 
+def _check_kind(value: str | None) -> str:
+    value = (value or "").strip().lower()
+    if value not in ITEM_TYPES:
+        raise HTTPException(400, f"Tipologia non valida: usa {', '.join(ITEM_TYPES)}")
+    return value
+
+
+ANALYSIS_PHASE = 1  # fase dell'analisi con Claude
+
+
+def _change_kind(book: Book, kind: str) -> None:
+    """Cambia la tipologia. L'analisi di Claude e la ricerca dei prezzi dipendono dalla
+    tipologia: se sono già state fatte, l'articolo torna alla fase 1 (come "Sposta a
+    fase"). Dopo la bozza su Vinted non si può più cambiare."""
+    if kind == item_type(book.kind).key:
+        return
+    if book.vinted_draft:
+        raise HTTPException(400, "La bozza su Vinted è già stata creata: eliminala prima di cambiare tipologia")
+    if book.status == "running":
+        raise HTTPException(409, "L'articolo è in lavorazione: riprova tra poco")
+    book.kind = kind
+    if book.phase > ANALYSIS_PHASE or (book.phase == ANALYSIS_PHASE and book.status != "ready"):
+        book.phase = ANALYSIS_PHASE
+        book.status = initial_status(ANALYSIS_PHASE)
+        book.attempts = 0
+        book.next_attempt_at = None
+        book.last_error = ""
+        book.force_phase = None
+        book.vinted_prices = None
+
+
 class BookUpdate(BaseModel):
+    kind: str | None = None
     description: str | None = None
     # "" = nessun valore (verrà preso da Claude alla prossima esecuzione della fase 1)
     condition: str | None = None
@@ -327,6 +376,8 @@ def update_book(
     _: CurrentUser = Depends(require_admin),
 ):
     book = _load(db, book_id)
+    if body.kind is not None:
+        _change_kind(book, _check_kind(body.kind))
     if body.notes is not None:
         book.notes = body.notes.strip()
     if body.claude_output is not None:
