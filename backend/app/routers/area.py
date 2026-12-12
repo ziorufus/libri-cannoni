@@ -91,7 +91,7 @@ def list_books(
 def _available_book(db: Session, book_id: int) -> Book:
     book = db.get(Book, book_id, options=[selectinload(Book.photos)])
     if book is None or unavailable_reason(book, book_id in active_orders_by_book(db, [book_id])):
-        raise HTTPException(404, "Libro non disponibile")
+        raise HTTPException(404, "Articolo non disponibile")
     return book
 
 

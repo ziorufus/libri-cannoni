@@ -48,7 +48,7 @@ onMounted(async () => {
         </p>
         <h1 class="display-5 font-serif mb-3">Mettete dei libri nei vostri cannoni</h1>
         <p class="lead text-secondary mb-4">
-          In questo sito trovate i libri che ho deciso di cedere in cambio di
+          In questo sito trovate gli oggetti che ho deciso di cedere in cambio di
           un'offerta per <a href="https://www.emergency.it" target="_blank" rel="noopener">Emergency</a>,
           l'associazione fondata da Gino Strada.
         </p>
@@ -56,7 +56,7 @@ onMounted(async () => {
         <div v-if="auth.user" class="alert alert-primary d-flex flex-wrap align-items-center gap-3 mb-0">
           <div class="me-auto">
             <div class="fw-semibold">Ciao {{ auth.user.name || auth.user.email }}!</div>
-            <div class="small">Nell'area riservata puoi sfogliare i libri disponibili e ordinarli.</div>
+            <div class="small">Nell'area riservata puoi sfogliare gli oggetti disponibili e ordinarli.</div>
           </div>
           <RouterLink :to="{ name: 'area' }" class="btn btn-primary">
             <i class="bi bi-book me-1"></i>Vai al catalogo
@@ -72,7 +72,7 @@ onMounted(async () => {
         <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
           <h2 class="h4 font-serif mb-0">Versamenti a Emergency</h2>
           <span v-if="data.donations.length" class="text-secondary">
-            · {{ eur(donatedTotal) }} versati finora per {{ donatedBooks }} libri
+            · {{ eur(donatedTotal) }} versati finora per {{ donatedBooks }} oggetti
           </span>
         </div>
         <div class="row g-4">
@@ -87,7 +87,7 @@ onMounted(async () => {
               >
                 <div class="fw-semibold"><i class="bi bi-hourglass-split me-1"></i>Prossimo versamento</div>
                 <small :class="selectedId === null ? 'text-white-50' : 'text-secondary'">
-                  {{ data.pending.books.length }} libri · {{ eur(data.pending.total) }}
+                  {{ data.pending.books.length }} oggetti · {{ eur(data.pending.total) }}
                 </small>
               </button>
               <button
@@ -102,7 +102,7 @@ onMounted(async () => {
                   <span class="fw-semibold">{{ fmtDay(d.date) }}</span>
                   <span class="fw-semibold text-nowrap">{{ eur(d.amount) }}</span>
                 </div>
-                <small :class="selectedId === d.id ? 'text-white-50' : 'text-secondary'">{{ d.books.length }} libri</small>
+                <small :class="selectedId === d.id ? 'text-white-50' : 'text-secondary'">{{ d.books.length }} oggetti</small>
               </button>
             </div>
           </div>
@@ -129,12 +129,12 @@ onMounted(async () => {
                       <small class="d-block text-secondary mt-1"><i class="bi bi-zoom-in me-1"></i>Ricevuta</small>
                     </button>
                   </div>
-                  <h4 class="h6 text-uppercase text-secondary">Libri compresi ({{ current.books.length }})</h4>
+                  <h4 class="h6 text-uppercase text-secondary">Oggetti compresi ({{ current.books.length }})</h4>
                 </template>
                 <template v-else>
                   <h3 class="h5 mb-1">Prossimo versamento</h3>
                   <p class="text-secondary mb-3">
-                    Libri già ceduti: il ricavato, {{ eur(data.pending.total) }}, sarà compreso nel prossimo versamento a
+                    Oggetti già ceduti: il ricavato, {{ eur(data.pending.total) }}, sarà compreso nel prossimo versamento a
                     Emergency.
                   </p>
                 </template>
@@ -151,7 +151,7 @@ onMounted(async () => {
                       <span
                         v-if="b.awaiting_payment"
                         class="badge rounded-pill text-bg-light border fw-normal text-secondary ms-1"
-                        title="L'incasso arriva quando chi ha comprato conferma di aver ricevuto il libro"
+                        title="L'incasso arriva quando chi ha comprato conferma di aver ricevuto l'oggetto"
                       >
                         <i class="bi bi-hourglass-split me-1"></i>in attesa di pagamento
                       </span>
@@ -161,7 +161,7 @@ onMounted(async () => {
                 </ul>
                 <p v-else class="text-secondary mb-0">
                   <i class="bi bi-bookshelf me-1"></i>
-                  {{ current ? 'Nessun libro in questo versamento.' : 'Al momento non ci sono libri in attesa di versamento.' }}
+                  {{ current ? 'Nessun oggetto in questo versamento.' : 'Al momento non ci sono oggetti in attesa di versamento.' }}
                 </p>
               </div>
             </div>

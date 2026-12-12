@@ -82,7 +82,7 @@ def send_order_notification(db: Session, order: Order) -> None:
         "",
         *[f"- {i.title} — {_eur(i.price)}" for i in items],
         "",
-        "I libri sono stati nascosti su Vinted. Gestisci l'ordine qui:",
+        "Gli articoli sono stati nascosti su Vinted. Gestisci l'ordine qui:",
         f"{config.frontend_origin}/admin/ordini/{order.id}",
         "",
         f"Per contattare {user.name or user.email} basta rispondere a questa e-mail.",

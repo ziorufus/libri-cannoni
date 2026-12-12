@@ -71,7 +71,7 @@ async function placeOrder() {
   <div>
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
     <div v-if="result" class="alert alert-warning">
-      <div class="fw-semibold mb-1">L'ordine non è stato creato: nessuno dei libri è ancora disponibile.</div>
+      <div class="fw-semibold mb-1">L'ordine non è stato creato: nessuno degli articoli è ancora disponibile.</div>
       <ul class="mb-0">
         <li v-for="r in result" :key="r.book_id">{{ r.title }} — {{ r.reason }}</li>
       </ul>
@@ -111,8 +111,8 @@ async function placeOrder() {
         <div class="me-auto">
           <div class="fs-5">Totale <strong>{{ eur(cart.total) }}</strong></div>
           <div class="small text-secondary">
-            {{ available.length }} {{ available.length === 1 ? 'libro' : 'libri' }} su un massimo di {{ cart.max_items }} per ordine
-            <template v-if="unavailable.length"> · i libri non più disponibili non verranno ordinati</template>
+            {{ available.length }} {{ available.length === 1 ? 'articolo' : 'articoli' }} su un massimo di {{ cart.max_items }} per ordine
+            <template v-if="unavailable.length"> · gli articoli non più disponibili non verranno ordinati</template>
           </div>
         </div>
         <button class="btn btn-primary btn-lg" :disabled="!available.length || busy" @click="confirmOpen = true">
@@ -129,17 +129,17 @@ async function placeOrder() {
     <BaseModal v-if="confirmOpen" title="Confermi l'ordine?" @close="!placing && (confirmOpen = false)">
       <template v-if="!placing">
         <p>
-          Stai ordinando {{ available.length }} {{ available.length === 1 ? 'libro' : 'libri' }} per un totale di
+          Stai ordinando {{ available.length }} {{ available.length === 1 ? 'articolo' : 'articoli' }} per un totale di
           <strong>{{ eur(cart.total) }}</strong>.
         </p>
         <p class="mb-0">
-          <strong>L'ordine confermato non si può annullare.</strong> I libri verranno tolti dalla disponibilità e un amministratore ti
+          <strong>L'ordine confermato non si può annullare.</strong> Gli articoli verranno tolti dalla disponibilità e un amministratore ti
           contatterà via e-mail per il pagamento e la consegna.
         </p>
       </template>
       <div v-else class="text-center py-3">
         <div class="spinner-border text-primary mb-3" role="status"></div>
-        <div>Sto riservando i libri su Vinted…</div>
+        <div>Sto riservando gli articoli su Vinted…</div>
         <div class="small text-secondary">Può richiedere qualche secondo: non chiudere la pagina.</div>
       </div>
       <template #footer>

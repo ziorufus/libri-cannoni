@@ -41,7 +41,7 @@ def public_book(b: Book) -> dict:
     """Dati di un libro mostrati pubblicamente (niente dati del compratore)."""
     return {
         "id": b.id,
-        "title": b.description or "Libro senza titolo",
+        "title": b.description or "Articolo senza titolo",
         "sold_price": b.sold_price,
         "sold_at": b.sold_at.date().isoformat() if b.sold_at else None,
         "cover_url": _cover_url(b),
@@ -192,16 +192,16 @@ async def create_donation(
     """Crea il versamento con i libri venduti o pagati indicati, che passano alla fase "Versato"."""
     ids = sorted(set(book_ids))
     if not ids:
-        raise HTTPException(400, "Seleziona almeno un libro venduto o pagato")
+        raise HTTPException(400, "Seleziona almeno un articolo venduto o pagato")
     books = db.scalars(select(Book).where(Book.id.in_(ids))).all()
     if missing := set(ids) - {b.id for b in books}:
-        raise HTTPException(400, f"Libri inesistenti: {', '.join(map(str, sorted(missing)))}")
+        raise HTTPException(400, f"Articoli inesistenti: {', '.join(map(str, sorted(missing)))}")
     if wrong := [b.id for b in books if b.phase not in DONATABLE_PHASES]:
         raise HTTPException(
-            400, f"Solo i libri venduti o pagati (fasi 9 e 10) possono essere versati: #{', #'.join(map(str, wrong))}"
+            400, f"Solo gli articoli venduti o pagati (fasi 9 e 10) possono essere versati: #{', #'.join(map(str, wrong))}"
         )
     if taken := db.scalars(select(DonationBook.book_id).where(DonationBook.book_id.in_(ids))).all():
-        raise HTTPException(400, f"Libri già in un versamento: #{', #'.join(map(str, taken))}")
+        raise HTTPException(400, f"Articoli già in un versamento: #{', #'.join(map(str, taken))}")
     data = await receipt.read(MAX_RECEIPT_BYTES + 1)
     if not data:
         raise HTTPException(400, "Manca la ricevuta del bonifico")

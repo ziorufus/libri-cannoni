@@ -146,7 +146,7 @@ def book_title(book: Book) -> str:
         title = json.loads(book.vinted_draft or "{}").get("title")
     except ValueError:
         title = None
-    return title or f"Libro n. {book.id}"
+    return title or f"Articolo n. {book.id}"
 
 
 def log_run(db: Session, book: Book, worker: str, output: str, success: bool = True, error: str = "") -> None:
@@ -203,7 +203,7 @@ async def confirm_order(db: Session, user: User) -> tuple[Order | None, list[dic
             listings = await _vinted(find_listings, {iid for _, _, iid in candidates}, VINTED_PAUSE_SECONDS)
         except VintedOpError as exc:
             raise OrderError(
-                f"Non è stato possibile verificare la disponibilità dei libri su Vinted ({exc}). "
+                f"Non è stato possibile verificare la disponibilità degli articoli su Vinted ({exc}). "
                 "L'ordine non è stato creato e il carrello è rimasto com'era: riprova più tardi.",
                 502,
             ) from exc

@@ -101,7 +101,7 @@ async def check_photos(book: BookSnapshot) -> PhaseResult:
     folder = book_dir(book.id)
     missing = [f for f in book.photo_files if not (folder / f).is_file()]
     if not book.photo_files:
-        return PhaseResult(False, error="Il libro non ha fotografie")
+        return PhaseResult(False, error="L'articolo non ha fotografie")
     if missing:
         return PhaseResult(False, error=f"File mancanti in {folder}: {', '.join(missing)}")
     return PhaseResult(True, output=f"{len(book.photo_files)} fotografie presenti in {folder}")
@@ -128,7 +128,7 @@ async def call_claude(book: BookSnapshot, prompt: str) -> PhaseResult:
     env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": config.claude_code_oauth_token}
     timeout = book.settings["claude_timeout_seconds"]
 
-    log.info("Libro %s: avvio %s", book.id, shlex.join(args))
+    log.info("Articolo %s: avvio %s", book.id, shlex.join(args))
     try:
         proc = await asyncio.create_subprocess_exec(
             *args,
@@ -373,9 +373,8 @@ def require_price(book, settings: dict[str, Any]) -> str | None:
     if search_terms(book, settings):
         if (reason := no_compatible_listings(book)) is not None:
             why = f" ({reason})" if reason else ""
-            what = "questo libro" if book_kind else "questo articolo"
             return (
-                f"Manca il prezzo: nessuno degli annunci trovati su Vinted riguarda {what}{why}. "
+                f"Manca il prezzo: nessuno degli annunci trovati su Vinted riguarda questo articolo{why}. "
                 "Inserisci il prezzo a mano."
             )
         what = "ISBN presente" if book_kind else "ricerca per titolo eseguita"
@@ -493,7 +492,7 @@ def _draft(book: BookSnapshot) -> dict[str, Any] | None:
 async def publish_vinted(book: BookSnapshot) -> PhaseResult:
     draft = _draft(book)
     if draft is None:
-        return PhaseResult(False, error="Il libro non ha una bozza su Vinted (rifai la fase 3)", retry=False)
+        return PhaseResult(False, error="L'articolo non ha una bozza su Vinted (rifai la fase 3)", retry=False)
     try:
         url = await asyncio.to_thread(publish_draft, draft["draft_id"])
     except VintedOpError as exc:
@@ -513,7 +512,7 @@ async def publish_vinted(book: BookSnapshot) -> PhaseResult:
 async def check_publication(book: BookSnapshot) -> PhaseResult:
     draft = _draft(book)
     if draft is None:
-        return PhaseResult(False, error="Il libro non ha una bozza su Vinted", retry=False)
+        return PhaseResult(False, error="L'articolo non ha una bozza su Vinted", retry=False)
     polling = {
         "retry_delay_minutes": book.settings["publish_check_interval_minutes"],
         "max_attempts": book.settings["publish_check_max_attempts"],
@@ -546,7 +545,7 @@ async def check_publication(book: BookSnapshot) -> PhaseResult:
 PHASES: dict[int, Phase] = {
     p.number: p
     for p in [
-        Phase(0, "Inserito", "Libro inserito: controllo delle fotografie.", check_photos),
+        Phase(0, "Inserito", "Articolo inserito: controllo delle fotografie.", check_photos),
         Phase(1, "Analisi Claude", "Invio di foto, prompt e note a `claude -p`.", run_claude, min_gap_default=30),
         Phase(
             2,
@@ -577,14 +576,14 @@ PHASES: dict[int, Phase] = {
             5,
             "Approvazione Vinted",
             "Controllo periodico (come `vinted item`) finché Vinted approva l'annuncio "
-            "o lo riporta in bozza (in quel caso il libro torna fermo alla fase 4).",
+            "o lo riporta in bozza (in quel caso l'articolo torna fermo alla fase 4).",
             check_publication,
             min_gap_default=5,
         ),
         Phase(6, "Pubblicato", "Annuncio pubblicato e visibile su Vinted."),
         Phase(7, "Nascosto", "Annuncio nascosto su Vinted (\"Mostra di nuovo\" lo rende visibile)."),
         Phase(8, "Riservato", "Annuncio riservato su Vinted: venduto, in attesa di conclusione."),
-        Phase(9, "Venduto", "Libro venduto: su Vinted, in attesa che l'acquirente confermi la ricezione."),
+        Phase(9, "Venduto", "Articolo venduto: su Vinted, in attesa che l'acquirente confermi la ricezione."),
         Phase(
             10,
             "Pagato",

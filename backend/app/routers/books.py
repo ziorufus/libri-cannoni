@@ -134,7 +134,7 @@ def _blocks(b: Book, settings: dict) -> tuple[list[dict], bool]:
     forced = b.force_phase == b.phase
     if paused and not forced:
         if manual:
-            blocks.append({"kind": "pause", "message": f"La fase {b.phase} ({phase.label}) è in pausa per tutti i libri."})
+            blocks.append({"kind": "pause", "message": f"La fase {b.phase} ({phase.label}) è in pausa per tutti gli articoli."})
         if auto:
             blocks.append({"kind": "pause", "message": f"Pausa automatica: {auto}"})
     return blocks, paused and not forced and not any(b["kind"] == "requirement" for b in blocks)
@@ -181,7 +181,7 @@ def _book_detail(b: Book, db: Session) -> dict:
 def _load(db: Session, book_id: int) -> Book:
     book = db.get(Book, book_id, options=[selectinload(Book.photos), selectinload(Book.runs)])
     if book is None:
-        raise HTTPException(404, "Libro non trovato")
+        raise HTTPException(404, "Articolo non trovato")
     return book
 
 
@@ -322,14 +322,18 @@ ANALYSIS_PHASE = 1  # fase dell'analisi con Claude
 def _change_kind(book: Book, kind: str) -> None:
     """Cambia la tipologia. L'analisi di Claude e la ricerca dei prezzi dipendono dalla
     tipologia: se sono già state fatte, l'articolo torna alla fase 1 (come "Sposta a
-    fase"). Dopo la bozza su Vinted non si può più cambiare."""
+    fase"). Dopo la bozza su Vinted non si può più cambiare. Gli articoli importati da
+    un altro account Vinted (bozza "external", già venduti) cambiano solo tipologia."""
     if kind == item_type(book.kind).key:
         return
-    if book.vinted_draft:
+    draft = _json_column(book.vinted_draft)
+    if draft and not draft.get("external"):
         raise HTTPException(400, "La bozza su Vinted è già stata creata: eliminala prima di cambiare tipologia")
     if book.status == "running":
         raise HTTPException(409, "L'articolo è in lavorazione: riprova tra poco")
     book.kind = kind
+    if draft:
+        return  # importato già venduto: nessuna fase da rifare
     if book.phase > ANALYSIS_PHASE or (book.phase == ANALYSIS_PHASE and book.status != "ready"):
         book.phase = ANALYSIS_PHASE
         book.status = initial_status(ANALYSIS_PHASE)
@@ -391,7 +395,7 @@ def update_book(
         book.price = None if body.price is None else round(body.price, 2)
     if "sold_price" in body.model_fields_set:
         if book.phase not in DONATABLE_PHASES:
-            raise HTTPException(400, "Il prezzo di vendita si imposta solo per i libri venduti o pagati (non versati)")
+            raise HTTPException(400, "Il prezzo di vendita si imposta solo per gli articoli venduti o pagati (non versati)")
         book.sold_price = None if body.sold_price is None else round(body.sold_price, 2)
         set_sold_price_source(book, "manual")  # non più sovrascritto dall'ordine Vinted
     if body.condition is not None:
@@ -448,7 +452,7 @@ def condition_from_output(book_id: int, db: Session = Depends(get_db), _: Curren
 def delete_book(book_id: int, db: Session = Depends(get_db), _: CurrentUser = Depends(require_admin)):
     book = _load(db, book_id)
     if db.scalar(select(DonationBook.donation_id).where(DonationBook.book_id == book_id)):
-        raise HTTPException(400, "Il libro fa parte di un versamento: elimina prima il versamento")
+        raise HTTPException(400, "L'articolo fa parte di un versamento: elimina prima il versamento")
     _check_not_ordered(db, book)
     db.delete(book)
     db.commit()
@@ -465,7 +469,7 @@ def retry_book(
     """Riparte da zero con i tentativi della fase corrente."""
     book = _load(db, book_id)
     if book.status == "running":
-        raise HTTPException(409, "Il libro è in lavorazione")
+        raise HTTPException(409, "L'articolo è in lavorazione")
     book.status = initial_status(book.phase)
     book.attempts = 0
     book.next_attempt_at = None
@@ -509,9 +513,9 @@ def delete_vinted_draft(book_id: int, db: Session = Depends(get_db), cu: Current
     book = _load(db, book_id)
     draft = _json_column(book.vinted_draft)
     if not draft:
-        raise HTTPException(400, "Il libro non ha una bozza su Vinted")
+        raise HTTPException(400, "L'articolo non ha una bozza su Vinted")
     if book.status == "running":
-        raise HTTPException(409, "Il libro è in lavorazione")
+        raise HTTPException(409, "L'articolo è in lavorazione")
     if book.phase > PUBLISH_PHASE:
         raise HTTPException(400, "L'annuncio è in approvazione o già pubblicato su Vinted: non è più una bozza")
     started = utcnow()
@@ -553,7 +557,7 @@ def _check_not_ordered(db: Session, book: Book) -> None:
     si rimettono in vendita (o si modificano su Vinted) solo togliendoli dall'ordine."""
     if (order_id := active_order_id(db, book.id)) is not None:
         raise HTTPException(
-            400, f"Il libro è nell'ordine n. {order_id} dell'area riservata: prima va tolto dall'ordine"
+            400, f"L'articolo è nell'ordine n. {order_id} dell'area riservata: prima va tolto dall'ordine"
         )
 
 
@@ -564,10 +568,10 @@ def _listed_book(db: Session, book_id: int, allowed: set[int]) -> tuple[Book, in
         labels = ", ".join(PHASES[n].label for n in sorted(allowed))
         raise HTTPException(400, f"Azione possibile solo nelle fasi: {labels}")
     if book.status == "running":
-        raise HTTPException(409, "Il libro è in lavorazione")
+        raise HTTPException(409, "L'articolo è in lavorazione")
     iid = item_id(book)
     if iid is None:
-        raise HTTPException(400, "Il libro non ha un annuncio su Vinted")
+        raise HTTPException(400, "L'articolo non ha un annuncio su Vinted")
     return book, iid
 
 
@@ -608,7 +612,7 @@ async def vinted_refresh(book_id: int, db: Session = Depends(get_db), cu: Curren
     """Legge l'annuncio dal guardaroba di Vinted e allinea fase e prezzo del libro."""
     book, iid = _listed_book(db, book_id, set(LISTING_PHASE_NUMBERS))
     if book.sold_manual:
-        raise HTTPException(400, "Libro segnato come venduto a mano: non si aggiorna da Vinted")
+        raise HTTPException(400, "Articolo segnato come venduto a mano: non si aggiorna da Vinted")
     try:
         listing = await asyncio.to_thread(find_listing, iid)
     except VintedOpError as exc:
@@ -710,7 +714,7 @@ def mark_book_paid(book_id: int, db: Session = Depends(get_db), cu: CurrentUser 
     (I venduti su Vinted ci passano da soli, quando l'acquirente conferma la ricezione.)"""
     book = _load(db, book_id)
     if book.phase != SOLD_PHASE:
-        raise HTTPException(400, "Solo un libro venduto può essere segnato come pagato")
+        raise HTTPException(400, "Solo un articolo venduto può essere segnato come pagato")
     if not book.sold_manual:
         raise HTTPException(
             400, "Venduto su Vinted: diventa pagato da solo quando l'acquirente conferma la ricezione (prova Aggiorna)"
@@ -780,7 +784,7 @@ async def vinted_import(body: VintedImportIn, db: Session = Depends(get_db), cu:
     senza bozza collegata a questo account)."""
     item = await _read_vinted_item(body.url)
     if (existing := _external_item(db, item.item_id)) is not None:
-        raise HTTPException(409, f"L'annuncio {item.item_id} è già collegato al libro n. {existing.id}")
+        raise HTTPException(409, f"L'annuncio {item.item_id} è già collegato all'articolo n. {existing.id}")
     if not item.image_url:
         raise HTTPException(400, "Nella pagina Vinted non c'è nessuna foto dell'annuncio")
     try:

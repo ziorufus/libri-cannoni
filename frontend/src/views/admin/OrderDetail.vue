@@ -77,7 +77,7 @@ function askRemove(item) {
 function askCancel() {
   confirm.value = {
     title: "Annulla l'ordine",
-    text: `Tutti i ${active.value.length} libri tornano in vendita su Vinted e sul sito. L'utente vedrà l'ordine come annullato (non riceve e-mail).`,
+    text: `Tutti i ${active.value.length} articoli tornano in vendita su Vinted e sul sito. L'utente vedrà l'ordine come annullato (non riceve e-mail).`,
     label: "Annulla l'ordine",
     cls: 'btn-danger',
     action: () => run('Rimetto in vendita su Vinted…', `/api/admin/orders/${props.id}`, { method: 'DELETE' }, 'Ordine annullato.'),
@@ -185,7 +185,7 @@ function resend() {
             >
               {{ i.title }}
             </RouterLink>
-            <span v-else class="text-secondary">{{ i.title }} (libro eliminato)</span>
+            <span v-else class="text-secondary">{{ i.title }} (articolo eliminato)</span>
             <div class="small text-secondary">
               <template v-if="i.book_phase !== null">Fase {{ i.book_phase }} · {{ i.book_phase_label }}</template>
               <template v-if="i.list_price !== null"> · prezzo Vinted {{ eur(i.list_price) }}</template>
@@ -236,7 +236,7 @@ function resend() {
     <BaseModal v-if="confirm" :title="confirm.title" @close="!busy && (confirm = null)">
       <template v-if="confirm.pay">
         <p>
-          Gli annunci dei {{ active.length }} libri vengono eliminati da Vinted e i libri passano alla fase Pagato.
+          Gli annunci dei {{ active.length }} articoli vengono eliminati da Vinted e gli articoli passano alla fase Pagato.
           Poi si potranno includere in un versamento.
         </p>
         <label for="pay-total" class="form-label">Donazione totale ricevuta</label>
@@ -254,7 +254,7 @@ function resend() {
         </div>
         <div class="form-text mb-3">
           <template v-if="!payPrices"><span class="text-danger">Importo non valido: scrivi un importo come 30 o 27,50</span></template>
-          <template v-else>Totale dell'ordine {{ eur(order.total) }}: gli importi dei libri si ricalcolano in proporzione.</template>
+          <template v-else>Totale dell'ordine {{ eur(order.total) }}: gli importi degli articoli si ricalcolano in proporzione.</template>
         </div>
         <ul v-if="payPrices" class="list-unstyled small mb-0">
           <li v-for="(i, n) in active" :key="i.id" class="d-flex gap-2">

@@ -94,7 +94,7 @@ function doLogout() {
         da Alessio Palmero Aprosio.
       </p>
       <p class="mb-0">
-        I libri mi sono stati regalati. Il ricavato viene interamente versato a Emergency, senza trattenute.
+        Gli oggetti mi sono stati regalati. Il ricavato viene interamente versato a Emergency, senza trattenute.
         Il sito non è affiliato a Emergency.
       </p>
     </div>

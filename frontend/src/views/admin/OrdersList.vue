@@ -73,7 +73,7 @@ const count = (s) => (s ? data.value?.counts?.[s] || 0 : Object.values(data.valu
         <span class="small text-secondary">{{ fmtDate(o.created_at) }}</span>
         <span class="text-break">{{ o.user.name || o.user.email }}</span>
         <span class="small text-secondary d-none d-md-inline">{{ o.user.name ? o.user.email : '' }}</span>
-        <span class="ms-auto small">{{ o.item_count }} {{ o.item_count === 1 ? 'libro' : 'libri' }}</span>
+        <span class="ms-auto small">{{ o.item_count }} {{ o.item_count === 1 ? 'articolo' : 'articoli' }}</span>
         <strong class="text-nowrap">{{ eur(o.total) }}</strong>
         <i
           v-if="o.status === 'open' && o.notify_error"

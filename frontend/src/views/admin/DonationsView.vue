@@ -76,11 +76,11 @@ onMounted(load)
     <div class="alert alert-light border small d-flex flex-wrap align-items-center gap-2">
       <span>
         <strong>Prossimo versamento:</strong> {{ pendingCount }}
-        {{ pendingCount === 1 ? 'libro venduto o pagato non ancora versato' : 'libri venduti o pagati non ancora versati' }}, incasso
+        {{ pendingCount === 1 ? 'articolo venduto o pagato non ancora versato' : 'articoli venduti o pagati non ancora versati' }}, incasso
         {{ eur(pendingTotal) }}.
       </span>
       <RouterLink v-if="pendingCount" :to="{ name: 'books', query: { phase: 10 } }" class="ms-auto">
-        Seleziona i libri <i class="bi bi-arrow-right"></i>
+        Seleziona gli articoli <i class="bi bi-arrow-right"></i>
       </RouterLink>
     </div>
 
@@ -88,7 +88,7 @@ onMounted(load)
     <div v-if="loading" class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
     <div v-else-if="!donations.length" class="text-center text-secondary py-5">
       <i class="bi bi-heart display-5 d-block mb-2"></i>
-      Nessun versamento. Per crearne uno, seleziona i libri venduti o pagati nell'elenco dei libri e premi "Nuovo versamento".
+      Nessun versamento. Per crearne uno, seleziona gli articoli venduti o pagati nell'elenco degli articoli e premi "Nuovo versamento".
     </div>
 
     <div v-for="d in donations" :key="d.id" class="card border-0 shadow-sm mb-3">
@@ -112,7 +112,7 @@ onMounted(load)
               </button>
             </div>
             <div class="small text-secondary">
-              {{ d.books.length }} libri · incasso {{ eur(d.books_total) }}
+              {{ d.books.length }} articoli · incasso {{ eur(d.books_total) }}
               <span v-if="Math.abs(d.books_total - d.amount) >= 0.01" class="text-warning-emphasis">
                 (diverso dalla cifra versata)
               </span>
@@ -134,7 +134,7 @@ onMounted(load)
         </div>
 
         <details class="mt-2">
-          <summary class="small text-secondary">Libri compresi</summary>
+          <summary class="small text-secondary">Articoli compresi</summary>
           <ul class="list-unstyled small mb-0 mt-2">
             <li v-for="b in d.books" :key="b.id" class="d-flex align-items-center gap-2 py-1 border-top">
               <img v-if="b.cover_url" :src="b.cover_url" class="rounded" style="width: 32px; height: 40px; object-fit: cover" alt="" />
@@ -148,7 +148,7 @@ onMounted(load)
 
     <BaseModal v-if="toDelete" title="Eliminare il versamento?" @close="toDelete = null">
       Il versamento di {{ eur(toDelete.amount) }} del {{ fmtDay(toDelete.date) }} e la sua ricevuta verranno eliminati.
-      I {{ toDelete.books.length }} libri compresi tornano alla fase "Venduto" e potranno entrare in un altro versamento.
+      I {{ toDelete.books.length }} articoli compresi tornano alla fase "Venduto" e potranno entrare in un altro versamento.
       <template #footer>
         <button class="btn btn-light" @click="toDelete = null">Annulla</button>
         <button class="btn btn-danger" :disabled="busy" @click="confirmDelete">

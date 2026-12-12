@@ -123,7 +123,7 @@ class Worker:
         fh.write(f"{self.id}\n")  # solo informativo: chi è il leader
         fh.flush()
         self._lock_file = fh
-        log.info("Worker %s: sono il leader, elaboro i libri", self.id)
+        log.info("Worker %s: sono il leader, elaboro gli articoli", self.id)
         return True
 
     def _resign(self) -> None:
@@ -252,7 +252,7 @@ class Worker:
                 await asyncio.to_thread(self._release, snapshot.id)
                 raise
             except Exception as exc:
-                log.exception("Errore nella fase %s del libro %s", snapshot.phase, snapshot.id)
+                log.exception("Errore nella fase %s dell'articolo %s", snapshot.phase, snapshot.id)
                 result = PhaseResult(False, error=f"Errore interno: {exc!r}")
             # L'attesa della fase parte dalla fine dell'esecuzione, riuscita o fallita
             self._last_end[snapshot.phase] = time.monotonic()
@@ -294,7 +294,7 @@ class Worker:
                     book.lease_owner = None
                     book.lease_until = None
                     db.commit()
-                    log.info("Libro %s bloccato in fase %s: %s", book.id, book.phase, book.last_error)
+                    log.info("Articolo %s bloccato in fase %s: %s", book.id, book.phase, book.last_error)
                     continue
                 return BookSnapshot(
                     id=book.id,
@@ -346,7 +346,7 @@ class Worker:
         with SessionLocal() as db:
             book = self._owned(db, snap.id)
             if book is None or book.phase != snap.phase:
-                log.info("Libro %s modificato durante la fase %s: risultato scartato", snap.id, snap.phase)
+                log.info("Articolo %s modificato durante la fase %s: risultato scartato", snap.id, snap.phase)
                 return
             db.add(
                 PhaseRun(
@@ -380,7 +380,7 @@ class Worker:
                 if result.next_phase_delay_minutes and book.status == "ready":
                     book.status = "waiting"
                     book.next_attempt_at = now + timedelta(minutes=result.next_phase_delay_minutes)
-                log.info("Libro %s: fase %s completata", book.id, snap.phase)
+                log.info("Articolo %s: fase %s completata", book.id, snap.phase)
             elif result.goto_phase is not None:
                 # Es. Vinted ha riportato l'annuncio in bozza: si torna indietro, fermi
                 for key, value in result.updates.items():
@@ -391,7 +391,7 @@ class Worker:
                 book.attempts = 0
                 book.next_attempt_at = None
                 book.last_error = result.error
-                log.warning("Libro %s: fase %s -> torna alla fase %s: %s", book.id, snap.phase, book.phase, result.error)
+                log.warning("Articolo %s: fase %s -> torna alla fase %s: %s", book.id, snap.phase, book.phase, result.error)
             else:
                 book.attempts = snap.attempt
                 book.last_error = result.error
@@ -399,13 +399,13 @@ class Worker:
                 if book.attempts >= max_attempts or not result.retry:
                     book.status = "failed"
                     book.next_attempt_at = None
-                    log.warning("Libro %s: fase %s fallita definitivamente: %s", book.id, snap.phase, result.error)
+                    log.warning("Articolo %s: fase %s fallita definitivamente: %s", book.id, snap.phase, result.error)
                 else:
                     delay = result.retry_delay_minutes or snap.settings["phase_retry_delay_minutes"]
                     book.status = "waiting"
                     book.next_attempt_at = now + timedelta(minutes=delay)
                     log.warning(
-                        "Libro %s: fase %s fallita (tentativo %s/%s), riprovo tra %s min",
+                        "Articolo %s: fase %s fallita (tentativo %s/%s), riprovo tra %s min",
                         book.id, snap.phase, book.attempts, max_attempts, delay,
                     )
             db.commit()

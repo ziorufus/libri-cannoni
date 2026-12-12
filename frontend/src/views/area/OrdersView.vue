@@ -30,9 +30,9 @@ onMounted(async () => {
   <div>
     <div v-if="newOrder" class="alert alert-success">
       <div class="fw-semibold"><i class="bi bi-check2-circle me-1"></i>Ordine n. {{ newOrder }} confermato.</div>
-      I libri sono stati tolti dalla vendita: uno di noi ti contatterà via e-mail per il pagamento e la consegna.
+      Gli articoli sono stati tolti dalla vendita: uno di noi ti contatterà via e-mail per il pagamento e la consegna.
       <template v-if="removed.length">
-        <div class="mt-2 fw-semibold">Alcuni libri non erano più disponibili e non sono stati ordinati:</div>
+        <div class="mt-2 fw-semibold">Alcuni articoli non erano più disponibili e non sono stati ordinati:</div>
         <ul class="mb-0">
           <li v-for="r in removed" :key="r.book_id">{{ r.title }} — {{ r.reason }}</li>
         </ul>

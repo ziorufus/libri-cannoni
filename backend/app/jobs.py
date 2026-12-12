@@ -233,7 +233,7 @@ async def sync_wardrobe(settings: dict[str, Any], previous: dict[str, Any]) -> J
         "next_page": 1 if last else page + 1, "page": page, "items": len(listings), "updated": updated,
         "inbox_since": since,
     }
-    msg = f"Pagina {page}{' (ultima)' if last else ''}: {len(listings)} annunci, {updated} libri aggiornati"
+    msg = f"Pagina {page}{' (ultima)' if last else ''}: {len(listings)} annunci, {updated} articoli aggiornati"
     if more:
         msg += "\nAltre conversazioni da leggere: continua al prossimo giro"
     if notes:
@@ -277,7 +277,7 @@ JOBS: dict[str, Job] = {
             "Guardaroba Vinted",
             f"Legge una pagina del guardaroba ({PER_PAGE} annunci) a ogni giro, ricominciando dalla "
             "prima dopo l'ultima, e aggiorna stato (pubblicato, nascosto, riservato, venduto) e "
-            "prezzo dei libri pubblicati. Dalle conversazioni aggiornate dall'ultimo giro legge gli "
+            "prezzo degli articoli pubblicati. Dalle conversazioni aggiornate dall'ultimo giro legge gli "
             "ordini: importo effettivo (offerte e lotti compresi) e, quando l'acquirente conferma la "
             "ricezione, passaggio a Pagato. Tra due chiamate agli ordini passa almeno l'attesa "
             "impostata in \"Vinted: attesa minima tra le chiamate agli ordini\".",

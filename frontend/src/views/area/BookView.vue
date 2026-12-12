@@ -19,7 +19,7 @@ async function load() {
   try {
     book.value = await api(`/api/area/books/${props.id}`)
   } catch (e) {
-    error.value = e.status === 404 ? 'Questo libro non è più disponibile.' : e.message
+    error.value = e.status === 404 ? 'Questo articolo non è più disponibile.' : e.message
   }
 }
 watch(() => props.id, load, { immediate: true })

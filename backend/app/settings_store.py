@@ -236,15 +236,15 @@ TYPE_DEFAULTS: dict[str, dict[str, Any]] = {
 DEFAULT_AREA_RULES = """\
 **Come funziona**
 
-1. Sfoglia i libri disponibili e aggiungi al **carrello** quelli che ti interessano \
+1. Sfoglia gli articoli disponibili e aggiungi al **carrello** quelli che ti interessano \
 (al massimo {max_articoli} per ordine). Il carrello resta salvato: puoi riprenderlo \
 anche da un altro dispositivo.
 2. I prezzi sono riservati agli utenti di quest'area: sono **la metà** di quelli \
 pubblicati su Vinted, arrotondati all'euro.
-3. Quando sei pronto, **conferma l'ordine**. Prima di confermare ricontrolliamo che i \
-libri siano ancora disponibili: quelli venduti nel frattempo vengono tolti e te lo \
+3. Quando sei pronto, **conferma l'ordine**. Prima di confermare ricontrolliamo che gli \
+articoli siano ancora disponibili: quelli venduti nel frattempo vengono tolti e te lo \
 segnaliamo.
-4. **L'ordine confermato non si può annullare.** I libri vengono tolti dalla vendita \
+4. **L'ordine confermato non si può annullare.** Gli articoli vengono tolti dalla vendita \
 e riservati per te.
 5. Uno di noi ti **contatterà via e-mail** per accordarvi su pagamento e consegna. \
 L'intero ricavato va a [Emergency](https://www.emergency.it).
@@ -271,7 +271,7 @@ DEFINITIONS: list[SettingDef] = [
         "int",
         2048,
         "Le foto con il lato lungo più grande vengono ridimensionate (prima dell'invio dal "
-        "telefono e comunque dal server). Vale per i libri inseriti da qui in avanti.",
+        "telefono e comunque dal server). Vale per gli articoli inseriti da qui in avanti.",
         min=640,
         max=12000,
         group="Fotografie",
@@ -281,7 +281,7 @@ DEFINITIONS: list[SettingDef] = [
         "Intervallo di controllo (secondi)",
         "int",
         30,
-        "Ogni quanti secondi il processo in background cerca libri da far avanzare.",
+        "Ogni quanti secondi il processo in background cerca articoli da far avanzare.",
         min=5,
         max=3600,
         group="Processo in background",
@@ -291,7 +291,7 @@ DEFINITIONS: list[SettingDef] = [
         "Numero massimo di tentativi",
         "int",
         3,
-        "Dopo questo numero di tentativi falliti il libro si ferma nello stato \"fallito\".",
+        "Dopo questo numero di tentativi falliti l'articolo si ferma nello stato \"fallito\".",
         min=1,
         max=100,
         group="Processo in background",
@@ -329,7 +329,7 @@ DEFINITIONS: list[SettingDef] = [
         "Etichetta JSON del titolo",
         "str",
         "titolo",
-        "Chiave del JSON di Claude che contiene il titolo. Ammessi percorsi (es. libro.titolo).",
+        "Chiave del JSON di Claude che contiene il titolo. Ammessi percorsi (es. dati.titolo).",
         group="Dati dal JSON di Claude",
     ),
     SettingDef(
@@ -338,7 +338,7 @@ DEFINITIONS: list[SettingDef] = [
         "str",
         "autore",
         "Chiave del JSON di Claude che contiene l'autore (se è un elenco, gli autori vengono "
-        "separati da virgole). Il nome del libro diventa \"Titolo - Autore\" (accorciato se supera "
+        "separati da virgole). Il nome dell'articolo diventa \"Titolo - Autore\" (accorciato se supera "
         "la lunghezza massima del titolo).",
         group="Dati dal JSON di Claude",
     ),
@@ -347,7 +347,7 @@ DEFINITIONS: list[SettingDef] = [
         "Etichetta JSON delle condizioni",
         "str",
         "condizioni",
-        "Chiave del JSON di Claude con le condizioni del libro. Viene usata solo se all'inserimento "
+        "Chiave del JSON di Claude con le condizioni dell'articolo. Viene usata solo se all'inserimento "
         "è stato scelto \"Usa valore di Claude\", e solo se il valore è esattamente "
         "\"ottime\", \"buone\" o \"discrete\" (maiuscole/minuscole non contano).",
         group="Dati dal JSON di Claude",
@@ -392,9 +392,9 @@ DEFINITIONS: list[SettingDef] = [
         "Etichetta JSON del testo delle condizioni",
         "str",
         "condizioni",
-        "Segnaposto {condizioni} della descrizione dell'annuncio: testo libero sullo stato del "
-        "libro, letto dal JSON di Claude al momento della bozza. Se manca si usano le condizioni "
-        "del libro (ottime, buone, discrete).",
+        "Segnaposto {condizioni} della descrizione dell'annuncio: testo libero sullo stato "
+        "dell'articolo, letto dal JSON di Claude al momento della bozza. Se manca si usano le condizioni "
+        "dell'articolo (ottime, buone, discrete).",
         group="Dati dal JSON di Claude",
     ),
     SettingDef(
@@ -474,7 +474,7 @@ DEFINITIONS: list[SettingDef] = [
         "Lunghezza massima del titolo",
         "int",
         100,
-        "Limite di Vinted per il titolo dell'annuncio (il nome del libro). Il nome \"Titolo - Autore\" "
+        "Limite di Vinted per il titolo dell'annuncio (il nome dell'articolo). Il nome \"Titolo - Autore\" "
         "ricavato dal JSON di Claude, se è troppo lungo, diventa solo \"Titolo\" (troncato su una parola "
         "intera, senza puntini, se serve ancora); il "
         "segnaposto {titolo} della descrizione resta completo. Un nome più lungo inserito a mano fa "
@@ -500,7 +500,7 @@ DEFINITIONS: list[SettingDef] = [
         "int",
         20,
         "Se dopo questi controlli l'annuncio è ancora in approvazione (o Vinted risponde con "
-        "errori) il libro va in \"Fallito\": \"Riprova\" ricomincia i controlli, senza "
+        "errori) l'articolo va in \"Fallito\": \"Riprova\" ricomincia i controlli, senza "
         "ripubblicare.",
         min=1,
         max=1000,
@@ -598,8 +598,8 @@ DEFINITIONS += [
         f"Fase {n} · {PHASES[n].label}: in pausa",
         "bool",
         PHASES[n].paused_default,
-        "I libri che arrivano a questa fase si fermano. Togliendo la pausa ripartono tutti "
-        "(uno alla volta, rispettando l'attesa minima); un singolo libro si può forzare dalla "
+        "Gli articoli che arrivano a questa fase si fermano. Togliendo la pausa ripartono tutti "
+        "(uno alla volta, rispettando l'attesa minima); un singolo articolo si può forzare dalla "
         "sua scheda.",
         group="Fasi in pausa",
     )
@@ -638,7 +638,7 @@ DEFINITIONS += [
         "int",
         5,
         "Quando legge gli ordini (conversazioni con gli acquirenti) il job del guardaroba, e "
-        "\"Aggiorna\" nella scheda del libro, aspettano almeno questo tempo tra una chiamata a "
+        "\"Aggiorna\" nella scheda dell'articolo, aspettano almeno questo tempo tra una chiamata a "
         "Vinted e l'altra, per non farsi bloccare. 0 = nessuna attesa.",
         min=0,
         max=120,
@@ -695,10 +695,10 @@ DEFINITIONS += [
     ),
     SettingDef(
         "area_page_size",
-        "Libri per pagina",
+        "Articoli per pagina",
         "int",
         24,
-        "Quanti libri mostra il catalogo dell'area riservata in ogni pagina.",
+        "Quanti articoli mostra il catalogo dell'area riservata in ogni pagina.",
         min=6,
         max=120,
         group="Area riservata",

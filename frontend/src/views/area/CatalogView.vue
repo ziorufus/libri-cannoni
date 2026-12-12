@@ -96,8 +96,8 @@ const pageList = computed(() => {
 
     <template v-if="data">
       <p class="small text-secondary mb-3">
-        <template v-if="route.query.q">{{ data.total }} libri trovati per «{{ route.query.q }}»</template>
-        <template v-else>{{ data.total }} libri disponibili</template>
+        <template v-if="route.query.q">{{ data.total }} articoli trovati per «{{ route.query.q }}»</template>
+        <template v-else>{{ data.total }} articoli disponibili</template>
         <span v-if="loading" class="spinner-border spinner-border-sm ms-2" role="status"></span>
       </p>
 
@@ -120,7 +120,7 @@ const pageList = computed(() => {
           </div>
         </div>
       </div>
-      <p v-else-if="!loading" class="text-secondary">Nessun libro trovato.</p>
+      <p v-else-if="!loading" class="text-secondary">Nessun articolo trovato.</p>
 
       <nav v-if="data.pages > 1" class="mt-4" aria-label="Pagine">
         <ul class="pagination justify-content-center flex-wrap">

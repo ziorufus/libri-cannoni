@@ -179,21 +179,21 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <div>
     <div class="d-flex align-items-center justify-content-between mb-3">
-      <h1 class="h4 mb-0">Libri <span class="text-secondary fw-normal fs-6">({{ total }})</span></h1>
+      <h1 class="h4 mb-0">Articoli <span class="text-secondary fw-normal fs-6">({{ total }})</span></h1>
       <div class="d-flex gap-2">
-        <button class="btn btn-outline-primary" title="Inserisci libro venduto su Vinted" @click="openImport">
-          <i class="bi bi-bag-check"></i><span class="d-none d-md-inline ms-1">Inserisci libro venduto su Vinted</span>
+        <button class="btn btn-outline-primary" title="Inserisci articolo venduto su Vinted" @click="openImport">
+          <i class="bi bi-bag-check"></i><span class="d-none d-md-inline ms-1">Inserisci articolo venduto su Vinted</span>
         </button>
         <RouterLink :to="{ name: 'book-new' }" class="btn btn-primary d-none d-md-inline-block">
-          <i class="bi bi-camera me-1"></i>Nuovo libro
+          <i class="bi bi-camera me-1"></i>Nuovo articolo
         </RouterLink>
       </div>
     </div>
 
-    <BaseModal v-if="importModal" title="Libro venduto su Vinted" @close="importModal = false">
+    <BaseModal v-if="importModal" title="Articolo venduto su Vinted" @close="importModal = false">
       <p class="small text-secondary">
-        Per i libri venduti da un altro account Vinted: titolo, descrizione e una foto si leggono dalla pagina
-        dell'annuncio; il libro entra direttamente nella fase <strong>Pagato</strong>.
+        Per gli articoli venduti da un altro account Vinted: titolo, descrizione e una foto si leggono dalla pagina
+        dell'annuncio; l'articolo entra direttamente nella fase <strong>Pagato</strong>.
       </p>
       <label class="form-label small mb-1" for="imp-url">Link all'annuncio Vinted</label>
       <div class="input-group mb-2">
@@ -229,8 +229,8 @@ onBeforeUnmount(() => clearInterval(timer))
             <i class="bi bi-exclamation-triangle me-1"></i>Su Vinted l'annuncio non risulta venduto
           </div>
           <div v-if="importPreview.existing_book_id" class="text-danger">
-            <i class="bi bi-exclamation-octagon me-1"></i>Già collegato al
-            <RouterLink :to="{ name: 'book', params: { id: importPreview.existing_book_id } }">libro n. {{ importPreview.existing_book_id }}</RouterLink>
+            <i class="bi bi-exclamation-octagon me-1"></i>Già collegato
+            <RouterLink :to="{ name: 'book', params: { id: importPreview.existing_book_id } }">all'articolo n. {{ importPreview.existing_book_id }}</RouterLink>
           </div>
         </div>
       </div>
@@ -269,7 +269,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <button
         v-if="paidVisible.length"
         class="btn btn-sm btn-outline-dark rounded-pill ms-auto"
-        title="Seleziona tutti i libri pagati in elenco (incasso già accreditato), per un nuovo versamento"
+        title="Seleziona tutti gli articoli pagati in elenco (incasso già accreditato), per un nuovo versamento"
         @click="selected = paidVisible.map((b) => b.id)"
       >
         <i class="bi bi-check2-square me-1"></i>Seleziona i pagati ({{ paidVisible.length }})
@@ -359,7 +359,7 @@ onBeforeUnmount(() => clearInterval(timer))
     <!-- Barra della selezione: nuovo versamento -->
     <div v-if="selected.length" class="selection-bar shadow-lg">
       <div class="container d-flex flex-wrap align-items-center gap-2 py-2">
-        <span class="fw-semibold">{{ selected.length }} {{ selected.length === 1 ? 'libro' : 'libri' }}</span>
+        <span class="fw-semibold">{{ selected.length }} {{ selected.length === 1 ? 'articolo' : 'articoli' }}</span>
         <span class="text-white-50">· incassato {{ eur(selectedTotal) }}</span>
         <button class="btn btn-sm btn-outline-light ms-auto" @click="selected = []">Annulla</button>
         <button class="btn btn-sm btn-light" @click="openDonation">
@@ -370,7 +370,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <BaseModal v-if="donationModal" title="Nuovo versamento" @close="closeDonation">
       <p class="small text-secondary">
-        {{ selectedBooks.length }} libri venduti, per un incasso di {{ eur(selectedTotal) }}<template v-if="selectedUnpaid">
+        {{ selectedBooks.length }} articoli venduti, per un incasso di {{ eur(selectedTotal) }}<template v-if="selectedUnpaid">
           (di cui {{ selectedUnpaid }} non ancora pagati)</template>: dopo il versamento passano alla fase "Versato". Il versamento e la ricevuta saranno visibili sulla pagina pubblica.
       </p>
       <div class="row g-2 mb-2">
@@ -393,7 +393,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <div class="form-text">Sarà pubblica: oscura prima IBAN, nomi o indirizzi che non vuoi mostrare.</div>
       <img v-if="form.preview" :src="form.preview" class="img-fluid rounded border mt-2" style="max-height: 12rem" alt="" />
       <details class="small mt-3">
-        <summary class="text-secondary">Libri compresi</summary>
+        <summary class="text-secondary">Articoli compresi</summary>
         <ul class="mb-0 mt-1 ps-3">
           <li v-for="b in selectedBooks" :key="b.id">{{ b.description || `#${b.id}` }} · {{ eur(b.sold_price) }}</li>
         </ul>
@@ -413,7 +413,7 @@ onBeforeUnmount(() => clearInterval(timer))
       v-if="!selected.length"
       :to="{ name: 'book-new' }"
       class="btn btn-primary fab d-md-none"
-      aria-label="Nuovo libro"
+      aria-label="Nuovo articolo"
     >
       <i class="bi bi-camera"></i>
     </RouterLink>

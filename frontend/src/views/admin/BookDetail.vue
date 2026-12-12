@@ -142,9 +142,12 @@ const savePrice = () =>
     priceDraft.value = priceText(book.value.price)
   })
 
+// Con una bozza su Vinted la tipologia non si cambia (tranne per gli importati da un altro account)
+const draftLocksKind = computed(() => !!book.value?.vinted_draft && !book.value.vinted_draft.external)
+
 const saveKind = (event) => {
   const value = event.target.value
-  const back = book.value.claude_output || book.value.phase > 1
+  const back = !book.value.vinted_draft && (book.value.claude_output || book.value.phase > 1)
   if (back && !confirm("Cambiando tipologia l'articolo torna alla fase 1: Claude rifà l'analisi con il prompt della nuova tipologia. Continuare?")) {
     event.target.value = book.value.kind
     return
@@ -209,7 +212,7 @@ const markSold = () =>
 
 const markPaid = () =>
   act(async () => {
-    if (!confirm("Segnare il libro come pagato? L'incasso risulterà arrivato da oggi.")) return
+    if (!confirm("Segnare l'articolo come pagato? L'incasso risulterà arrivato da oggi.")) return
     listingMessage.value = ''
     book.value = await api(`/api/admin/books/${props.id}/mark-paid`, { method: 'POST' })
   })
@@ -224,7 +227,7 @@ const saveSoldPrice = () =>
 
 const forcePhase = () =>
   act(async () => {
-    if (!confirm(`Eseguire la fase ${book.value.phase} (${phaseLabel(book.value.phase)}) per questo libro anche se è in pausa?`)) return
+    if (!confirm(`Eseguire la fase ${book.value.phase} (${phaseLabel(book.value.phase)}) per questo articolo anche se è in pausa?`)) return
     book.value = await api(`/api/admin/books/${props.id}/force`, { method: 'POST' })
   })
 
@@ -256,7 +259,7 @@ const retry = () =>
 
 const movePhase = () =>
   act(async () => {
-    if (!confirm(`Spostare il libro alla fase ${targetPhase.value} (${phaseLabel(targetPhase.value)})?`)) return
+    if (!confirm(`Spostare l'articolo alla fase ${targetPhase.value} (${phaseLabel(targetPhase.value)})?`)) return
     book.value = await api(`/api/admin/books/${props.id}/phase`, {
       method: 'POST',
       body: { phase: Number(targetPhase.value) },
@@ -302,7 +305,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <template v-if="book?.description">
           {{ book.description }} <span class="text-secondary fs-6 fw-normal">#{{ id }}</span>
         </template>
-        <template v-else>Libro #{{ id }}</template>
+        <template v-else>Articolo #{{ id }}</template>
       </h1>
     </div>
 
@@ -402,13 +405,13 @@ onBeforeUnmount(() => clearInterval(timer))
         class="form-select mb-1"
         style="max-width: 20rem"
         :value="book.kind"
-        :disabled="busy || !!book.vinted_draft || book.status === 'running'"
+        :disabled="busy || draftLocksKind || book.status === 'running'"
         @change="saveKind"
       >
         <option v-for="t in meta.item_types || []" :key="t.key" :value="t.key">{{ t.label }}</option>
       </select>
       <div class="small text-secondary mb-4">
-        <template v-if="book.vinted_draft">Non si può cambiare: la bozza su Vinted è già stata creata.</template>
+        <template v-if="draftLocksKind">Non si può cambiare: la bozza su Vinted è già stata creata.</template>
         <template v-else>Decide prompt di Claude, ricerca dei prezzi e categoria della bozza su Vinted.</template>
       </div>
 
@@ -612,7 +615,7 @@ onBeforeUnmount(() => clearInterval(timer))
                       In attesa del pagamento: quando arriva, usa "Segna come pagato"
                     </template>
                     <template v-else-if="book.phase === SOLD">
-                      In attesa che l'acquirente confermi la ricezione su Vinted (poi il libro passa da solo a Pagato)
+                      In attesa che l'acquirente confermi la ricezione su Vinted (poi l'articolo passa da solo a Pagato)
                     </template>
                   </div>
                   <div v-if="book.phase === DONATED" class="small">Incassato <strong>{{ fmtPrice(book.sold_price, 'EUR') }}</strong></div>
@@ -758,7 +761,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
       <BaseModal v-if="soldModal" title="Segna come venduto" @close="soldModal = false">
         <p class="small text-secondary">
-          Il libro passa a "Venduto" e da quel momento non viene più aggiornato da Vinted. Inserisci la cifra
+          L'articolo passa a "Venduto" e da quel momento non viene più aggiornato da Vinted. Inserisci la cifra
           effettivamente incassata (proposta: il prezzo dell'annuncio).
         </p>
         <label class="form-label fw-semibold small" for="sold-price">Incassato</label>
@@ -786,7 +789,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </BaseModal>
 
       <BaseModal v-if="confirmDeleteDraft" title="Eliminare la bozza su Vinted?" @close="confirmDeleteDraft = false">
-        La bozza {{ book.vinted_draft?.draft_id }} verrà eliminata definitivamente da Vinted e dal libro. Il libro
+        La bozza {{ book.vinted_draft?.draft_id }} verrà eliminata definitivamente da Vinted e dall'articolo. L'articolo
         tornerà alla fase 3 (Bozza Vinted), fermo: potrai ricreare la bozza con «Esegui la fase» o «Esegui comunque».
         <template #footer>
           <button class="btn btn-light" @click="confirmDeleteDraft = false">Annulla</button>
@@ -796,8 +799,8 @@ onBeforeUnmount(() => clearInterval(timer))
         </template>
       </BaseModal>
 
-      <BaseModal v-if="confirmDelete" title="Eliminare il libro?" @close="confirmDelete = false">
-        Il libro #{{ book.id }}<template v-if="book.description"> ({{ book.description }})</template> e le sue {{ book.photos.length }} fotografie verranno eliminati definitivamente.
+      <BaseModal v-if="confirmDelete" title="Eliminare l'articolo?" @close="confirmDelete = false">
+        L'articolo #{{ book.id }}<template v-if="book.description"> ({{ book.description }})</template> e le sue {{ book.photos.length }} fotografie verranno eliminati definitivamente.
         <template #footer>
           <button class="btn btn-light" @click="confirmDelete = false">Annulla</button>
           <button class="btn btn-danger" :disabled="busy" @click="remove">Elimina</button>
