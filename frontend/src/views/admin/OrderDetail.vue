@@ -22,7 +22,12 @@ const parsePrice = (t) => {
   return /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : NaN
 }
 
+// Articoli in ordine di ID del libro (quello mostrato come #id), per trovarli prima;
+// gli articoli il cui libro è stato eliminato vanno in fondo
+const byBookId = (a, b) => (a.book_id ?? Infinity) - (b.book_id ?? Infinity) || a.id - b.id
+
 function setOrder(o) {
+  o.items = [...o.items].sort(byBookId)
   order.value = o
   prices.value = Object.fromEntries(o.items.map((i) => [i.id, priceText(i.price)]))
 }
