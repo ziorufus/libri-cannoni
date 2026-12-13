@@ -15,6 +15,11 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def escape_like(text: str) -> str:
+    """Testo da cercare con LIKE ... ESCAPE '\\': i caratteri jolly valgono alla lettera."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class UTCDateTime(TypeDecorator):
     """SQLite non conserva il fuso orario: salviamo in UTC e lo rimettiamo in lettura."""
 

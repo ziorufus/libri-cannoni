@@ -713,6 +713,16 @@ DEFINITIONS += [
         max=50,
         group="Area riservata",
     ),
+    SettingDef(
+        "admin_page_size",
+        "Articoli per pagina",
+        "int",
+        50,
+        "Quanti articoli mostra l'elenco della sezione di amministrazione in ogni pagina.",
+        min=10,
+        max=500,
+        group="Amministrazione",
+    ),
 ]
 
 

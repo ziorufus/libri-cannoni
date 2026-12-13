@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../api'
+import { booksQuery } from '../../booksQuery'
 import BaseModal from '../../components/BaseModal.vue'
 import StatusBadges from '../../components/StatusBadges.vue'
 import { meta, phaseLabel } from '../../meta'
@@ -269,7 +270,7 @@ const movePhase = () =>
 const remove = () =>
   act(async () => {
     await api(`/api/admin/books/${props.id}`, { method: 'DELETE' })
-    router.push({ name: 'books' })
+    router.push({ name: 'books', query: booksQuery.value })
   })
 
 function startEditOutput() {
@@ -300,7 +301,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <div class="mx-auto" style="max-width: 56rem">
     <div class="d-flex align-items-center gap-2 mb-3">
-      <RouterLink :to="{ name: 'books' }" class="btn btn-sm btn-light"><i class="bi bi-arrow-left"></i></RouterLink>
+      <RouterLink :to="{ name: 'books', query: booksQuery }" class="btn btn-sm btn-light"><i class="bi bi-arrow-left"></i></RouterLink>
       <h1 class="h4 mb-0 text-break">
         <template v-if="book?.description">
           {{ book.description }} <span class="text-secondary fs-6 fw-normal">#{{ id }}</span>

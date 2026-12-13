@@ -1,37 +1,84 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, uploadForm } from '../../api'
+import { booksQuery } from '../../booksQuery'
 import BaseModal from '../../components/BaseModal.vue'
+import PaginationNav from '../../components/PaginationNav.vue'
 import StatusBadges from '../../components/StatusBadges.vue'
 import { meta, statusLabel } from '../../meta'
 import { fmtRelative, STATUS_STYLE } from '../../utils'
 
-const books = ref([])
-const counts = ref({})
-const loading = ref(true)
-const error = ref('')
-const statusFilter = ref('')
 const route = useRoute()
-const phaseFilter = ref(route.query.phase !== undefined ? Number(route.query.phase) : '')
-const kindFilter = ref('')
-let timer = null
 const router = useRouter()
 
+// Filtri e pagina stanno nell'URL (?status=&phase=&kind=&q=&page=): tornando dal dettaglio
+// di un articolo si ritrova la stessa pagina
+const statusFilter = computed(() => route.query.status || '')
+const phaseFilter = computed(() => (route.query.phase !== undefined ? Number(route.query.phase) : ''))
+const kindFilter = computed(() => route.query.kind || '')
+const searchFilter = computed(() => route.query.q || '')
+const hasFilters = computed(() => !!(statusFilter.value || phaseFilter.value !== '' || kindFilter.value || searchFilter.value))
+const search = ref(searchFilter.value)
+
+const books = ref([])
+const counts = ref({})
+const total = ref(0) // articoli con i filtri attuali
+const paidCount = ref(0) // articoli pagati con i filtri attuali, su tutte le pagine
+const page = ref(1)
+const pages = ref(1)
+const loading = ref(true)
+const error = ref('')
+let timer = null
+
+function setQuery(changes) {
+  // Cambiare un filtro riporta alla prima pagina
+  const query = { ...route.query, page: undefined, ...changes }
+  for (const k of Object.keys(query)) if (query[k] === '' || query[k] === null) delete query[k]
+  router.push({ query })
+}
+const setPhase = (e) => setQuery({ phase: e.target.value })
+const setKind = (e) => setQuery({ kind: e.target.value })
+const setStatus = (s) => setQuery({ status: statusFilter.value === s ? '' : s })
+const doSearch = () => setQuery({ q: search.value.trim() })
+function clearSearch() {
+  search.value = ''
+  doSearch()
+}
+const goPage = (p) => router.push({ query: { ...route.query, page: p > 1 ? p : undefined } })
+
 // --- selezione dei libri venduti o pagati per un nuovo versamento ---------------------
+// La selezione resta cambiando pagina o filtri: per ogni articolo selezionato si tengono
+// i dati che servono alla barra e al modale del versamento.
 const SOLD = 9
 const PAID = 10
 const donatable = (b) => b.phase === SOLD || b.phase === PAID
-const selected = ref([]) // id dei libri venduti o pagati selezionati
-const isSelected = (id) => selected.value.includes(id)
-function toggle(id) {
-  selected.value = isSelected(id) ? selected.value.filter((x) => x !== id) : [...selected.value, id]
+const pick = (b) => ({ id: b.id, description: b.description, sold_price: b.sold_price, phase: b.phase })
+const selected = ref(new Map()) // id -> { id, description, sold_price, phase }
+const isSelected = (id) => selected.value.has(id)
+function toggle(b) {
+  if (isSelected(b.id)) selected.value.delete(b.id)
+  else selected.value.set(b.id, pick(b))
 }
-const paidVisible = computed(() => books.value.filter((b) => b.phase === PAID))
-const selectedBooks = computed(() => books.value.filter((b) => isSelected(b.id)))
+const clearSelection = () => selected.value.clear()
+const selectedBooks = computed(() => [...selected.value.values()])
 const selectedUnpaid = computed(() => selectedBooks.value.filter((b) => b.phase === SOLD).length)
 const selectedTotal = computed(() => selectedBooks.value.reduce((t, b) => t + (b.sold_price || 0), 0))
 const eur = (v) => (v ?? 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+
+// Tutti i pagati con i filtri attuali, anche quelli nelle altre pagine
+const selectingPaid = ref(false)
+async function selectPaid() {
+  selectingPaid.value = true
+  try {
+    const data = await api(`/api/admin/books/paid?${filterParams()}`)
+    selected.value = new Map(data.books.map((b) => [b.id, pick(b)]))
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    selectingPaid.value = false
+  }
+}
 
 const donationModal = ref(false)
 const form = ref({ date: '', amount: '', description: '', file: null, preview: '' })
@@ -69,13 +116,13 @@ async function saveDonation() {
   fd.append('date', form.value.date)
   fd.append('amount', String(amount))
   fd.append('description', form.value.description)
-  selected.value.forEach((id) => fd.append('book_ids', String(id)))
+  selected.value.forEach((_, id) => fd.append('book_ids', String(id)))
   fd.append('receipt', form.value.file)
   saving.value = true
   formError.value = ''
   try {
     await uploadForm('/api/admin/donations', fd, (p) => (progress.value = p))
-    selected.value = []
+    clearSelection()
     closeDonation()
     router.push({ name: 'donations' })
   } catch (e) {
@@ -140,37 +187,61 @@ async function saveImport() {
   }
 }
 
-const total = computed(() => Object.values(counts.value).reduce((a, b) => a + b, 0))
+// Totale di tutti gli articoli, nel titolo
+const grandTotal = computed(() => Object.values(counts.value).reduce((a, b) => a + b, 0))
 
-async function load() {
+function filterParams() {
   const params = new URLSearchParams()
   if (statusFilter.value) params.set('status', statusFilter.value)
   if (phaseFilter.value !== '') params.set('phase', phaseFilter.value)
   if (kindFilter.value) params.set('kind', kindFilter.value)
+  if (searchFilter.value) params.set('q', searchFilter.value)
+  return params
+}
+
+let lastRequest = 0
+async function load() {
+  const params = filterParams()
+  params.set('page', route.query.page || '1')
+  const request = ++lastRequest
   try {
     const data = await api(`/api/admin/books?${params}`)
+    if (request !== lastRequest) return // nel frattempo sono cambiati filtri o pagina
     books.value = data.books
     counts.value = data.counts
-    // Restano selezionati solo i libri ancora venduti o pagati, e visibili
-    const ok = new Set(data.books.filter(donatable).map((b) => b.id))
-    selected.value = selected.value.filter((id) => ok.has(id))
+    total.value = data.total
+    paidCount.value = data.paid_count
+    page.value = data.page
+    pages.value = data.pages
+    // Articoli selezionati visibili in questa pagina: si aggiornano i dati, e si tolgono
+    // dalla selezione quelli non più venduti o pagati
+    for (const b of data.books) {
+      if (!isSelected(b.id)) continue
+      if (donatable(b)) selected.value.set(b.id, pick(b))
+      else selected.value.delete(b.id)
+    }
     error.value = ''
   } catch (e) {
-    error.value = e.message
+    if (request === lastRequest) error.value = e.message
   } finally {
-    loading.value = false
+    if (request === lastRequest) loading.value = false
   }
 }
 
-function setStatus(s) {
-  statusFilter.value = statusFilter.value === s ? '' : s
-  load()
-}
+watch(
+  () => route.query,
+  (query) => {
+    if (route.name !== 'books') return
+    booksQuery.value = { ...query }
+    search.value = searchFilter.value
+    load()
+  },
+  { immediate: true },
+)
 
-// Monitoraggio: aggiornamento automatico mentre la pagina è visibile
+// Monitoraggio: la pagina corrente si aggiorna da sola mentre è visibile
 const tick = () => document.visibilityState === 'visible' && load()
 onMounted(() => {
-  load()
   timer = setInterval(tick, 10000)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -179,7 +250,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <div>
     <div class="d-flex align-items-center justify-content-between mb-3">
-      <h1 class="h4 mb-0">Articoli <span class="text-secondary fw-normal fs-6">({{ total }})</span></h1>
+      <h1 class="h4 mb-0">Articoli <span class="text-secondary fw-normal fs-6">({{ grandTotal }})</span></h1>
       <div class="d-flex gap-2">
         <button class="btn btn-outline-primary" title="Inserisci articolo venduto su Vinted" @click="openImport">
           <i class="bi bi-bag-check"></i><span class="d-none d-md-inline ms-1">Inserisci articolo venduto su Vinted</span>
@@ -267,36 +338,54 @@ onBeforeUnmount(() => clearInterval(timer))
         {{ statusLabel(s) }} <span class="opacity-75">{{ n }}</span>
       </button>
       <button
-        v-if="paidVisible.length"
+        v-if="paidCount"
         class="btn btn-sm btn-outline-dark rounded-pill ms-auto"
-        title="Seleziona tutti gli articoli pagati in elenco (incasso già accreditato), per un nuovo versamento"
-        @click="selected = paidVisible.map((b) => b.id)"
+        title="Seleziona tutti gli articoli pagati con questi filtri, anche nelle altre pagine (incasso già accreditato), per un nuovo versamento"
+        :disabled="selectingPaid"
+        @click="selectPaid"
       >
-        <i class="bi bi-check2-square me-1"></i>Seleziona i pagati ({{ paidVisible.length }})
+        <span v-if="selectingPaid" class="spinner-border spinner-border-sm me-1"></span>
+        <i v-else class="bi bi-check2-square me-1"></i>Seleziona i pagati ({{ paidCount }})
       </button>
       <select
-        v-model="phaseFilter"
+        :value="phaseFilter"
         class="form-select form-select-sm w-auto"
-        :class="{ 'ms-auto': !paidVisible.length }"
-        @change="load"
+        :class="{ 'ms-auto': !paidCount }"
+        @change="setPhase"
       >
         <option value="">Tutte le fasi</option>
         <option v-for="p in meta.phases" :key="p.number" :value="p.number">{{ p.number }} · {{ p.label }}</option>
       </select>
-      <select v-model="kindFilter" class="form-select form-select-sm w-auto" @change="load">
+      <select :value="kindFilter" class="form-select form-select-sm w-auto" @change="setKind">
         <option value="">Tutte le tipologie</option>
         <option v-for="t in meta.item_types || []" :key="t.key" :value="t.key">{{ t.label }}</option>
       </select>
     </div>
 
+    <form class="input-group input-group-sm mb-3" role="search" @submit.prevent="doSearch">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input
+        v-model="search"
+        type="search"
+        class="form-control"
+        placeholder="Cerca per nome, note o numero (#123)"
+        aria-label="Cerca per nome, note o numero"
+      />
+      <button v-if="searchFilter" class="btn btn-outline-secondary" type="button" @click="clearSearch">Tutti</button>
+      <button class="btn btn-primary" type="submit">Cerca</button>
+    </form>
+
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
+    <p v-if="!loading && hasFilters && books.length" class="small text-secondary mb-2">
+      {{ total }} {{ total === 1 ? 'articolo' : 'articoli' }} con questi filtri
+    </p>
     <div v-if="loading" class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
     <div v-else-if="!books.length" class="text-center text-secondary py-5">
       <i class="bi bi-inbox display-5 d-block mb-2"></i>
-      Nessun articolo{{ statusFilter || phaseFilter !== '' || kindFilter ? ' con questi filtri' : '' }}.
+      Nessun articolo{{ hasFilters ? ' con questi filtri' : '' }}.
     </div>
 
-    <div v-else class="list-group shadow-sm mb-5">
+    <div v-else class="list-group shadow-sm mb-3">
       <RouterLink
         v-for="b in books"
         :key="b.id"
@@ -310,7 +399,7 @@ onBeforeUnmount(() => clearInterval(timer))
           role="checkbox"
           :aria-checked="isSelected(b.id)"
           :title="isSelected(b.id) ? 'Togli dal versamento' : 'Aggiungi a un nuovo versamento'"
-          @click.stop.prevent="toggle(b.id)"
+          @click.stop.prevent="toggle(b)"
         >
           <input class="form-check-input m-0 pe-none" type="checkbox" :checked="isSelected(b.id)" tabindex="-1" />
         </span>
@@ -356,12 +445,14 @@ onBeforeUnmount(() => clearInterval(timer))
       </RouterLink>
     </div>
 
+    <PaginationNav v-if="!loading" :page="page" :pages="pages" class="mb-5" @go="goPage" />
+
     <!-- Barra della selezione: nuovo versamento -->
-    <div v-if="selected.length" class="selection-bar shadow-lg">
+    <div v-if="selected.size" class="selection-bar shadow-lg">
       <div class="container d-flex flex-wrap align-items-center gap-2 py-2">
-        <span class="fw-semibold">{{ selected.length }} {{ selected.length === 1 ? 'articolo' : 'articoli' }}</span>
+        <span class="fw-semibold">{{ selected.size }} {{ selected.size === 1 ? 'articolo' : 'articoli' }}</span>
         <span class="text-white-50">· incassato {{ eur(selectedTotal) }}</span>
-        <button class="btn btn-sm btn-outline-light ms-auto" @click="selected = []">Annulla</button>
+        <button class="btn btn-sm btn-outline-light ms-auto" @click="clearSelection">Annulla</button>
         <button class="btn btn-sm btn-light" @click="openDonation">
           <i class="bi bi-heart me-1"></i>Nuovo versamento
         </button>
@@ -408,9 +499,9 @@ onBeforeUnmount(() => clearInterval(timer))
       </template>
     </BaseModal>
 
-    <div v-if="selected.length" style="height: 4rem"></div>
+    <div v-if="selected.size" style="height: 4rem"></div>
     <RouterLink
-      v-if="!selected.length"
+      v-if="!selected.size"
       :to="{ name: 'book-new' }"
       class="btn btn-primary fab d-md-none"
       aria-label="Nuovo articolo"

@@ -8,11 +8,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..claude_json import book_condition, book_isbn, book_name
-from ..db import get_db, utcnow
+from ..db import escape_like, get_db, utcnow
 from ..jobs import INBOX_BOOTSTRAP, load_data
 from ..item_types import DEFAULT_KIND, ITEM_TYPES, item_type
 from ..models import BOOK_CONDITIONS, Book, Donation, DonationBook, JobState, PhaseRun, Photo
@@ -35,6 +35,7 @@ from ..phases import (
     LISTING_PHASE_NUMBERS,
     LISTING_PHASES,
     MANUAL_ONLY_PHASES,
+    PAID_PHASE,
     PHASES,
     PUBLISH_PHASE,
     SOLD_PHASE,
@@ -218,25 +219,77 @@ def last_kind(db: Session = Depends(get_db), cu: CurrentUser = Depends(require_a
     return {"kind": kind if kind in ITEM_TYPES else DEFAULT_KIND}
 
 
+def _list_filters(phase: int | None, status: str | None, kind: str | None, q: str) -> list:
+    """Condizioni dei filtri dell'elenco. Nella ricerca ogni parola deve comparire nel nome o
+    nelle note; una parola numerica (anche "#123") trova pure l'articolo con quell'ID."""
+    where = []
+    if phase is not None:
+        where.append(Book.phase == phase)
+    if kind:
+        where.append(Book.kind == kind)
+    if status:
+        where.append(Book.status == status)
+    for word in q.split()[:10]:
+        pattern = f"%{escape_like(word)}%"
+        cond = or_(Book.description.ilike(pattern, escape="\\"), Book.notes.ilike(pattern, escape="\\"))
+        if word.lstrip("#").isdigit():
+            cond = or_(cond, Book.id == int(word.lstrip("#")))
+        where.append(cond)
+    return where
+
+
 @router.get("/books")
 def list_books(
     phase: int | None = None,
     status: str | None = None,
     kind: str | None = None,
+    q: str = "",
+    page: int = Query(1, ge=1),
     db: Session = Depends(get_db),
     _: CurrentUser = Depends(require_admin),
 ):
-    q = select(Book).options(selectinload(Book.photos)).order_by(Book.id.desc())
-    if phase is not None:
-        q = q.where(Book.phase == phase)
-    if kind:
-        q = q.where(Book.kind == kind)
-    if status:
-        q = q.where(Book.status == status)
-    books = db.scalars(q).all()
+    """Una pagina dell'elenco, i più recenti prima. `counts` (per stato) vale su tutti gli
+    articoli; `total` e `paid_count` (articoli pagati, da versare) sui filtri indicati."""
+    where = _list_filters(phase, status, kind, q)
+    total = db.scalar(select(func.count()).select_from(Book).where(*where))
+    size = get_setting(db, "admin_page_size")
+    pages = max(1, -(-total // size))
+    page = min(page, pages)
+    books = db.scalars(
+        select(Book).where(*where).options(selectinload(Book.photos))
+        .order_by(Book.id.desc()).offset((page - 1) * size).limit(size)
+    ).all()
+    paid_count = db.scalar(select(func.count()).select_from(Book).where(*where, Book.phase == PAID_PHASE))
     counts = dict(db.execute(select(Book.status, func.count()).group_by(Book.status)).all())
-    orders = active_orders_by_book(db)
-    return {"books": [_book_summary(b, orders.get(b.id)) for b in books], "counts": counts}
+    orders = active_orders_by_book(db, [b.id for b in books])
+    return {
+        "books": [_book_summary(b, orders.get(b.id)) for b in books],
+        "counts": counts,
+        "total": total,
+        "paid_count": paid_count,
+        "page": page,
+        "pages": pages,
+        "page_size": size,
+    }
+
+
+@router.get("/books/paid")
+def list_paid_books(
+    phase: int | None = None,
+    status: str | None = None,
+    kind: str | None = None,
+    q: str = "",
+    db: Session = Depends(get_db),
+    _: CurrentUser = Depends(require_admin),
+):
+    """Tutti gli articoli pagati che rispondono ai filtri dell'elenco, su ogni pagina: per
+    selezionarli in blocco per un nuovo versamento."""
+    where = _list_filters(phase, status, kind, q)
+    books = db.execute(
+        select(Book.id, Book.description, Book.sold_price, Book.phase)
+        .where(*where, Book.phase == PAID_PHASE).order_by(Book.id.desc())
+    ).all()
+    return {"books": [dict(b._mapping) for b in books]}
 
 
 @router.post("/books", status_code=201)

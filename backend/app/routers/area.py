@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..db import get_db
+from ..db import escape_like, get_db
 from ..mailer import notify_new_order
 from ..models import Book, CartItem, Order
 from ..orders import (
@@ -54,10 +54,6 @@ def info(db: Session = Depends(get_db), cu: CurrentUser = Depends(require_user))
 
 # --- catalogo ---------------------------------------------------------------------
 
-def _escape_like(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 @router.get("/books")
 def list_books(
     q: str = "",
@@ -69,7 +65,7 @@ def list_books(
     ogni parola cercata deve comparire."""
     where = list(available_filter())
     for word in q.split()[:10]:
-        where.append(Book.description.ilike(f"%{_escape_like(word)}%", escape="\\"))
+        where.append(Book.description.ilike(f"%{escape_like(word)}%", escape="\\"))
     total = db.scalar(select(func.count()).select_from(Book).where(*where))
     size = get_setting(db, "area_page_size")
     pages = max(1, -(-total // size))
