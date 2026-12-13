@@ -1,0 +1,38 @@
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        VINTED_LISTER_REF: ${VINTED_LISTER_REF:-main}
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: sqlite:////data/libri.db
+      BOOKS_DIR: /books
+      VINTED_ENV_FILE: /credentials/vinted.env
+      CLAUDE_JSON_FILE: /credentials/claude.json
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${DB_DIR:?Devi definire DB_DIR nel file .env}
+        target: /data
+      - type: bind
+        source: ${BOOKS_DIR:?Devi definire BOOKS_DIR nel file .env}
+        target: /books
+      - type: bind
+        source: ${CREDENTIALS_DIR:?Devi definire CREDENTIALS_DIR nel file .env}
+        target: /credentials
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-5173}:4173"

@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.claude.json
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.db
+data/
+.git/
+.DS_Store

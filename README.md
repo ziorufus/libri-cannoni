@@ -9,6 +9,44 @@ backend/   Python · FastAPI · SQLAlchemy · SQLite (+ processo in background)
 frontend/  Vue 3 · Vite · Bootstrap 5
 ```
 
+## Docker
+
+In alternativa all'installazione manuale descritta sotto, backend e frontend
+girano in due container ([docker-compose.yml](docker-compose.yml)).
+
+```bash
+cp .env.example .env                  # porte, cartelle sull'host, VITE_API_URL
+cp backend/.env.example backend/.env  # e compilalo
+docker compose up -d --build
+```
+
+Nel `.env` della root vanno indicate tre cartelle dell'host, montate nel backend:
+
+| Variabile | Nel container | Contenuto |
+|---|---|---|
+| `DB_DIR` | `/data` | `libri.db` e i file di lock (disco locale, non di rete) |
+| `BOOKS_DIR` | `/books` | le foto dei libri |
+| `CREDENTIALS_DIR` | `/credentials` | `vinted.env` (con `VINTED_DOMAIN=it`) e `claude.json`, riscritti dal backend quando rinnova i token |
+
+Il compose imposta da solo `DATABASE_URL`, `BOOKS_DIR`, `VINTED_ENV_FILE` e
+`CLAUDE_JSON_FILE`: i valori nel `backend/.env` per queste variabili vengono ignorati.
+Tutto il resto (credenziali, OAuth, SMTP, …) si legge dal `backend/.env`, dove
+`FRONTEND_URL` e `BACKEND_URL` devono essere gli indirizzi pubblici reali.
+
+L'immagine del backend comprende la CLI `claude` e
+[vinted-lister](https://github.com/ziorufus/vinted-lister), clonato in
+`/opt/vinted-lister` (versione scelta con `VINTED_LISTER_REF`, predefinita `main`).
+I token Vinted si importano dalla pagina **Admin → Vinted**, oppure da terminale:
+
+```bash
+docker compose exec -T backend vinted auth import < req.txt
+docker compose exec backend vinted whoami
+```
+
+`VITE_API_URL` viene inserito nel frontend al momento del build: se lo cambi,
+rifai il build con `docker compose build frontend && docker compose up -d`.
+Per aggiornare vinted-lister: `docker compose build --no-cache backend`.
+
 ## Backend
 
 ```bash
