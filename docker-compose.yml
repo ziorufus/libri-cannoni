@@ -6,9 +6,13 @@ services:
       args:
         VINTED_LISTER_REF: ${VINTED_LISTER_REF:-main}
     restart: unless-stopped
+    # Utente dell'host: i file creati su DB, foto e credenziali sono suoi, non di root
+    user: "${UID:-1000}:${GID:-1000}"
     env_file:
       - ./backend/.env
     environment:
+      # La CLI di Claude scrive la sua configurazione nella home, che deve essere scrivibile
+      HOME: /tmp
       DATABASE_URL: sqlite:////data/libri.db
       BOOKS_DIR: /books
       VINTED_ENV_FILE: /credentials/vinted.env

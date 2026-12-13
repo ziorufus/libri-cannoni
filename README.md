@@ -28,6 +28,10 @@ Nel `.env` della root vanno indicate tre cartelle dell'host, montate nel backend
 | `BOOKS_DIR` | `/books` | le foto dei libri |
 | `CREDENTIALS_DIR` | `/credentials` | `vinted.env` (con `VINTED_DOMAIN=it`) e `claude.json`, riscritti dal backend quando rinnova i token |
 
+Il backend gira con l'utente `UID`:`GID` del `.env` della root (sul server: `id -u`,
+`id -g`), così i file che crea in queste cartelle sono di quell'utente e non di root.
+Il frontend gira come utente `node`.
+
 Il compose imposta da solo `DATABASE_URL`, `BOOKS_DIR`, `VINTED_ENV_FILE` e
 `CLAUDE_JSON_FILE`: i valori nel `backend/.env` per queste variabili vengono ignorati.
 Tutto il resto (credenziali, OAuth, SMTP, …) si legge dal `backend/.env`, dove
