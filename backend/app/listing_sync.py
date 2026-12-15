@@ -49,7 +49,7 @@ class OrderSale:
     completed: bool = False
     completed_at: str | None = None
     transaction_id: int | None = None
-    conversation_id: int | None = None
+    conversation_id: str | int | None = None  # UUID da dicembre 2026, prima un intero
 
     @property
     def is_bundle(self) -> bool:

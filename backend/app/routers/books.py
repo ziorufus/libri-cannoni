@@ -47,7 +47,7 @@ from ..phases import (
 from ..security import CurrentUser, require_admin
 from ..settings_store import get_setting, paused_phases
 from ..vinted_draft import delete_draft
-from ..vinted_listing import conversation_sales, delete_listing, find_listing, sales_since, set_hidden
+from ..vinted_listing import delete_listing, find_listing, sales_since, set_hidden, transaction_sales
 from ..vinted_item_page import VintedItemPage, fetch_image, fetch_item
 from ..vinted_search import VintedOpError
 from ..worker import apply_pauses, load_settings
@@ -644,12 +644,12 @@ def _manual_run(db: Session, book: Book, cu: CurrentUser, output: str) -> None:
 
 
 async def _read_order(db: Session, book: Book, iid: int, known: OrderSale | None) -> OrderSale | None:
-    """Ordine Vinted dell'annuncio: se la conversazione è già nota la rilegge (una
+    """Ordine Vinted dell'annuncio: se la transazione è già nota la rilegge (una
     chiamata), altrimenti legge le conversazioni aggiornate dopo l'ultimo giro del
     job (senza spostarne il segnaposto: le rileggerà anche il job)."""
     gap = get_setting(db, "vinted_min_interval_seconds")
-    if known is not None and known.conversation_id:
-        found = await asyncio.to_thread(conversation_sales, known.conversation_id, {iid}, gap)
+    if known is not None and known.transaction_id:
+        found = await asyncio.to_thread(transaction_sales, known.transaction_id, {iid}, gap)
     else:
         since = load_data(db.get(JobState, "vinted_wardrobe")).get("inbox_since")
         if since is None and book.sold_at is not None:

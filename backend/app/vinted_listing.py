@@ -148,11 +148,17 @@ def sales_since(
         raise wrap_error("Lettura degli ordini venduti non riuscita", exc) from exc
 
 
-def conversation_sales(conversation_id: int, wanted: set[int], min_interval: float) -> dict[int, "Sale"]:
-    """Rilegge la vendita di una conversazione già nota (vedi sales_since)."""
+def transaction_sales(transaction_id: int, wanted: set[int], min_interval: float) -> dict[int, "Sale"]:
+    """Rilegge la vendita di un ordine già noto (`Sale.transaction_id`, vedi
+    sales_since): una sola chiamata a Vinted."""
     client = _orders_client(min_interval)
+    if not hasattr(client, "transaction_sales"):
+        raise VintedOpError(
+            "La versione installata di vinted-lister non rilegge gli ordini dalla transazione: "
+            "aggiorna il clone (git pull) e riavvia il backend"
+        )
     try:
-        return client.conversation_sales(conversation_id, wanted)
+        return client.transaction_sales(transaction_id, wanted)
     except Exception as exc:
         raise wrap_error("Lettura dell'ordine venduto non riuscita", exc) from exc
 
@@ -173,4 +179,4 @@ def delete_listing(item_id: int) -> str:
     return f"Annuncio {item_id} eliminato da Vinted"
 
 
-__all__ = ["STATES", "VintedOpError", "compact", "delete_listing", "find_listing", "find_listings", "conversation_sales", "listing_state", "sales_since", "set_hidden", "wardrobe_page"]
+__all__ = ["STATES", "VintedOpError", "compact", "delete_listing", "find_listing", "find_listings", "listing_state", "sales_since", "set_hidden", "transaction_sales", "wardrobe_page"]
