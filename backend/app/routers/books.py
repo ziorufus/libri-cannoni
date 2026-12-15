@@ -16,7 +16,7 @@ from ..db import escape_like, get_db, utcnow
 from ..jobs import INBOX_BOOTSTRAP, load_data
 from ..item_types import DEFAULT_KIND, ITEM_TYPES, item_type
 from ..models import BOOK_CONDITIONS, Book, Donation, DonationBook, JobState, PhaseRun, Photo
-from ..orders import active_order_id, active_orders_by_book
+from ..orders import active_order_id, active_orders_by_book, paid_orders_by_book
 from ..listing_sync import (
     OrderSale,
     _eur as eur,
@@ -83,7 +83,7 @@ def _photo_out(p: Photo) -> dict:
     }
 
 
-def _book_summary(b: Book, order_id: int | None = None) -> dict:
+def _book_summary(b: Book, order_id: int | None = None, paid_order_id: int | None = None) -> dict:
     phase = PHASES.get(b.phase)
     return {
         "id": b.id,
@@ -111,6 +111,8 @@ def _book_summary(b: Book, order_id: int | None = None) -> dict:
         "has_claude_output": bool(b.claude_output),
         # Ordine aperto dell'area riservata in cui si trova il libro
         "order_id": order_id,
+        # Ordine pagato dell'area riservata con cui è stato venduto (fuori da Vinted)
+        "paid_order_id": paid_order_id,
     }
 
 
@@ -150,7 +152,7 @@ def _book_detail(b: Book, db: Session) -> dict:
     settings = load_settings(db)
     blocks, can_force = _blocks(b, settings)
     return {
-        **_book_summary(b, active_order_id(db, b.id)),
+        **_book_summary(b, active_order_id(db, b.id), paid_orders_by_book(db, [b.id]).get(b.id)),
         "blocks": blocks,
         "can_force": can_force,
         "suggested_price": suggested_price(b, settings),
@@ -261,9 +263,11 @@ def list_books(
     ).all()
     paid_count = db.scalar(select(func.count()).select_from(Book).where(*where, Book.phase == PAID_PHASE))
     counts = dict(db.execute(select(Book.status, func.count()).group_by(Book.status)).all())
-    orders = active_orders_by_book(db, [b.id for b in books])
+    ids = [b.id for b in books]
+    orders = active_orders_by_book(db, ids)
+    paid_orders = paid_orders_by_book(db, ids)
     return {
-        "books": [_book_summary(b, orders.get(b.id)) for b in books],
+        "books": [_book_summary(b, orders.get(b.id), paid_orders.get(b.id)) for b in books],
         "counts": counts,
         "total": total,
         "paid_count": paid_count,

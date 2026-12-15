@@ -17,5 +17,8 @@ defineProps({ book: { type: Object, required: true } })
     <span v-if="book.order_id" class="badge rounded-pill text-bg-primary" title="In un ordine aperto dell'area riservata">
       <i class="bi bi-cart-check me-1"></i>Ordine n. {{ book.order_id }}
     </span>
+    <span v-else-if="book.paid_order_id" class="badge rounded-pill text-bg-success" title="Venduto con un ordine pagato dell'area riservata">
+      <i class="bi bi-cart-check-fill me-1"></i>Ordine n. {{ book.paid_order_id }}
+    </span>
   </span>
 </template>

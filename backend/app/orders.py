@@ -57,6 +57,16 @@ def active_orders_by_book(db: Session, book_ids: Iterable[int] | None = None) ->
     return {book_id: order_id for book_id, order_id in db.execute(q).all() if book_id is not None}
 
 
+def paid_orders_by_book(db: Session, book_ids: Iterable[int] | None = None) -> dict[int, int]:
+    """Libro -> ordine pagato con cui è stato venduto fuori da Vinted."""
+    q = select(OrderItem.book_id, OrderItem.order_id).join(Order).where(
+        OrderItem.status == "active", Order.status == "paid"
+    )
+    if book_ids is not None:
+        q = q.where(OrderItem.book_id.in_(list(book_ids)))
+    return {book_id: order_id for book_id, order_id in db.execute(q).all() if book_id is not None}
+
+
 def active_order_id(db: Session, book_id: int) -> int | None:
     return active_orders_by_book(db, [book_id]).get(book_id)
 
