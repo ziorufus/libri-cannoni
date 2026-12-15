@@ -48,9 +48,9 @@ onMounted(async () => {
         </p>
         <h1 class="display-5 font-serif mb-3">Mettete dei libri nei vostri cannoni</h1>
         <p class="lead text-secondary mb-4">
-          In questo sito trovate gli oggetti che ho deciso di cedere in cambio di
+          In questo sito trovate gli oggetti che mi sono stati donati e che ho deciso di cedere in cambio di
           un'offerta per <a href="https://www.emergency.it" target="_blank" rel="noopener">Emergency</a>,
-          l'associazione fondata da Gino Strada.
+          l'associazione fondata nel 1994 da Gino Strada.
         </p>
         <!-- Utenti abilitati: accesso diretto al catalogo dell'area riservata -->
         <div v-if="auth.user" class="alert alert-primary d-flex flex-wrap align-items-center gap-3 mb-0">
